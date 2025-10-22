@@ -1,7 +1,5 @@
 import type { inferAsyncReturnType } from "@trpc/server";
 import type * as trpcNext from "@trpc/server/adapters/next";
-import { env } from "@typebot.io/env";
-import { mockedUser } from "@typebot.io/lib/mockedUser";
 import prisma from "@typebot.io/prisma";
 import type { Prisma } from "@typebot.io/prisma/types";
 import type { NextApiRequest } from "next";
@@ -11,18 +9,16 @@ export async function createContext(opts: trpcNext.CreateNextContextOptions) {
 
   return {
     user,
-    origin:
-      (opts.req.headers["x-typebot-iframe-referrer-origin"] as
-        | string
-        | undefined) ?? opts.req.headers.origin,
-    res: opts.res,
+    origin: opts.req.headers.origin,
+    iframeReferrerOrigin: opts.req.headers[
+      "x-typebot-iframe-referrer-origin"
+    ] as string | undefined,
   };
 }
 
 const getAuthenticatedUser = async (
   req: NextApiRequest,
 ): Promise<Prisma.User | undefined> => {
-  if (env.NEXT_PUBLIC_E2E_TEST) return mockedUser;
   const bearerToken = extractBearerToken(req);
   if (!bearerToken) return;
   return authenticateByToken(bearerToken);

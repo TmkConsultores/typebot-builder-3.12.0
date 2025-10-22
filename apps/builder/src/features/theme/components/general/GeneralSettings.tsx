@@ -1,22 +1,5 @@
-import { RadioButtons } from "@/components/inputs/RadioButtons";
-import { ChangePlanModal } from "@/features/billing/components/ChangePlanModal";
-import { LockTag } from "@/features/billing/components/LockTag";
-import { isFreePlan } from "@/features/billing/helpers/isFreePlan";
-import { useTypebot } from "@/features/editor/providers/TypebotProvider";
-import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
-import { trpc } from "@/lib/trpc";
-import {
-  Accordion,
-  AccordionButton,
-  AccordionIcon,
-  AccordionItem,
-  AccordionPanel,
-  Flex,
-  FormLabel,
-  Stack,
-  Switch,
-  useDisclosure,
-} from "@chakra-ui/react";
+import { Stack, useDisclosure } from "@chakra-ui/react";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { env } from "@typebot.io/env";
 import { Plan } from "@typebot.io/prisma/enum";
@@ -27,7 +10,17 @@ import type {
   ProgressBar,
   Theme,
 } from "@typebot.io/theme/schemas";
-import React from "react";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
+import { Field } from "@typebot.io/ui/components/Field";
+import { Label } from "@typebot.io/ui/components/Label";
+import { Radio, RadioGroup } from "@typebot.io/ui/components/RadioGroup";
+import { Switch } from "@typebot.io/ui/components/Switch";
+import { ChangePlanDialog } from "@/features/billing/components/ChangePlanDialog";
+import { LockTag } from "@/features/billing/components/LockTag";
+import { isFreePlan } from "@/features/billing/helpers/isFreePlan";
+import { useTypebot } from "@/features/editor/providers/TypebotProvider";
+import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
+import { trpc } from "@/lib/queryClient";
 import { BackgroundSelector } from "./BackgroundSelector";
 import { FontForm } from "./FontForm";
 import { ProgressBarForm } from "./ProgressBarForm";
@@ -51,8 +44,9 @@ export const GeneralSettings = ({
   const { typebot } = useTypebot();
   const isWorkspaceFreePlan = isFreePlan(workspace);
 
-  const { mutate: trackClientEvents } =
-    trpc.telemetry.trackClientEvents.useMutation();
+  const { mutate: trackClientEvents } = useMutation(
+    trpc.telemetry.trackClientEvents.mutationOptions(),
+  );
 
   const updateFont = (font: Font) =>
     onGeneralThemeChange({ ...generalTheme, font });
@@ -101,66 +95,65 @@ export const GeneralSettings = ({
 
   return (
     <Stack spacing={6}>
-      <ChangePlanModal
+      <ChangePlanDialog
         isOpen={isOpen}
         onClose={onClose}
         type={t("billing.limitMessage.brand")}
       />
-      <Flex
-        justifyContent="space-between"
-        align="center"
+      <Field.Root
+        className="flex-row items-center justify-between"
         onClick={isWorkspaceFreePlan ? onOpen : undefined}
       >
-        <FormLabel htmlFor="branding" mb="0" cursor="pointer">
+        <Field.Label>
           {t("theme.sideMenu.global.typebotBrand")}{" "}
           {isWorkspaceFreePlan && <LockTag plan={Plan.STARTER} />}
-        </FormLabel>
-        <Switch
-          id="branding"
-          isChecked={isBrandingEnabled}
-          onChange={updateBranding}
+        </Field.Label>
+        <Switch checked={isBrandingEnabled} onCheckedChange={updateBranding} />
+      </Field.Root>
+      {typebot && (
+        <ProgressBarForm
+          progressBar={generalTheme?.progressBar}
+          onProgressBarChange={updateProgressBar}
+          typebotVersion={typebot.version}
         />
-      </Flex>
-      <Accordion allowToggle>
-        <AccordionItem>
-          <AccordionButton justifyContent="space-between">
-            Progress Bar
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel>
-            <ProgressBarForm
-              progressBar={generalTheme?.progressBar}
-              onProgressBarChange={updateProgressBar}
-            />
-          </AccordionPanel>
-        </AccordionItem>
-        <AccordionItem>
-          <AccordionButton justifyContent="space-between">
+      )}
+      <Accordion.Root>
+        <Accordion.Item>
+          <Accordion.Trigger>
             {t("theme.sideMenu.global.font")}
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel as={Stack}>
-            <RadioButtons
-              options={fontTypes}
+          </Accordion.Trigger>
+          <Accordion.Panel>
+            <RadioGroup
               defaultValue={fontType}
-              onSelect={updateFontType}
-            />
+              onValueChange={(value) =>
+                updateFontType(value as (typeof fontTypes)[number])
+              }
+            >
+              {fontTypes.map((type) => (
+                <Label
+                  key={type}
+                  className="hover:bg-gray-2/50 rounded-md p-2 border flex-1 flex justify-center"
+                >
+                  <Radio value={type} className="hidden" />
+                  {type}
+                </Label>
+              ))}
+            </RadioGroup>
             <FontForm font={generalTheme?.font} onFontChange={updateFont} />
-          </AccordionPanel>
-        </AccordionItem>
-        <AccordionItem>
-          <AccordionButton justifyContent="space-between">
+          </Accordion.Panel>
+        </Accordion.Item>
+        <Accordion.Item>
+          <Accordion.Trigger>
             {t("theme.sideMenu.global.background")}
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel>
+          </Accordion.Trigger>
+          <Accordion.Panel>
             <BackgroundSelector
               background={generalTheme?.background}
               onBackgroundChange={handleBackgroundChange}
             />
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
     </Stack>
   );
 };

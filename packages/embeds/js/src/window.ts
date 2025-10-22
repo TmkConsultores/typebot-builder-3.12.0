@@ -1,12 +1,5 @@
 import type { BubbleProps } from "./features/bubble/components/Bubble";
-import { close } from "./features/commands/utils/close";
-import { hidePreviewMessage } from "./features/commands/utils/hidePreviewMessage";
-import { open } from "./features/commands/utils/open";
-import { setInputValue } from "./features/commands/utils/setInputValue";
-import { setPrefilledVariables } from "./features/commands/utils/setPrefilledVariables";
-import { showPreviewMessage } from "./features/commands/utils/showPreviewMessage";
-import { toggle } from "./features/commands/utils/toggle";
-import { unmount } from "./features/commands/utils/unmount";
+import * as commands from "./features/commands";
 import type { PopupProps } from "./features/popup/components/Popup";
 import type { BotProps } from "./index";
 
@@ -31,39 +24,20 @@ export const initBubble = (props: BubbleProps) => {
   document.body.prepend(bubbleElement);
 };
 
-type Typebot = {
-  initStandard: typeof initStandard;
-  initPopup: typeof initPopup;
-  initBubble: typeof initBubble;
-  close: typeof close;
-  hidePreviewMessage: typeof hidePreviewMessage;
-  open: typeof open;
-  setPrefilledVariables: typeof setPrefilledVariables;
-  showPreviewMessage: typeof showPreviewMessage;
-  toggle: typeof toggle;
-  setInputValue: typeof setInputValue;
-  unmount: typeof unmount;
-};
-
-declare const window:
-  | {
-      Typebot: Typebot | undefined;
-    }
-  | undefined;
-
 export const parseTypebot = () => ({
   initStandard,
   initPopup,
   initBubble,
-  close,
-  hidePreviewMessage,
-  open,
-  setPrefilledVariables,
-  showPreviewMessage,
-  toggle,
-  setInputValue,
-  unmount,
+  ...commands,
 });
+
+type Typebot = ReturnType<typeof parseTypebot>;
+
+declare const window:
+  | {
+      Typebot: Typebot;
+    }
+  | undefined;
 
 export const injectTypebotInWindow = (typebot: Typebot) => {
   if (typeof window === "undefined") return;

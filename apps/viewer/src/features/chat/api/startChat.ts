@@ -1,9 +1,9 @@
-import { publicProcedure } from "@/helpers/server/trpc";
 import { startChat as startChatFn } from "@typebot.io/bot-engine/apiHandlers/startChat";
 import {
   startChatInputSchema,
   startChatResponseSchema,
-} from "@typebot.io/bot-engine/schemas/api";
+} from "@typebot.io/chat-api/schemas";
+import { publicProcedure } from "@/helpers/server/trpc";
 
 export const startChat = publicProcedure
   .meta({
@@ -15,11 +15,10 @@ export const startChat = publicProcedure
   })
   .input(startChatInputSchema)
   .output(startChatResponseSchema)
-  .mutation(async ({ input, ctx: { origin, res } }) => {
-    const { corsOrigin, ...response } = await startChatFn({
+  .mutation(async ({ input, ctx: { origin, iframeReferrerOrigin } }) =>
+    startChatFn({
       ...input,
       origin,
-    });
-    if (corsOrigin) res.setHeader("Access-Control-Allow-Origin", corsOrigin);
-    return response;
-  });
+      iframeReferrerOrigin,
+    }),
+  );

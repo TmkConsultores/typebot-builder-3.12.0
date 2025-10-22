@@ -1,11 +1,28 @@
-import { NumberInput, TextInput } from "@/components/inputs";
-import { VariableSearchInput } from "@/components/inputs/VariableSearchInput";
-import { FormLabel, Stack } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
-import { defaultNumberInputOptions } from "@typebot.io/blocks-inputs/number/constants";
-import type { NumberInputBlock } from "@typebot.io/blocks-inputs/number/schema";
+import {
+  defaultNumberInputButtonLabel,
+  defaultNumberInputPlaceholder,
+  defaultNumberInputStyle,
+  localeRegex,
+  NumberInputStyle,
+  NumberInputUnit,
+  numberStyleTranslationKeys,
+  unitTranslationKeys,
+} from "@typebot.io/blocks-inputs/number/constants";
+import {
+  type NumberInputBlock,
+  numberInputOptionsSchema,
+} from "@typebot.io/blocks-inputs/number/schema";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
+import { Field } from "@typebot.io/ui/components/Field";
 import type { Variable } from "@typebot.io/variables/schemas";
-import React from "react";
+import { useEffect } from "react";
+import { BasicNumberInput } from "@/components/inputs/BasicNumberInput";
+import { BasicSelect } from "@/components/inputs/BasicSelect";
+import { DebouncedTextInputWithVariablesButton } from "@/components/inputs/DebouncedTextInput";
+import { VariablesCombobox } from "@/components/inputs/VariablesCombobox";
+import { currencies } from "../../payment/currencies";
 
 type Props = {
   options: NumberInputBlock["options"];
@@ -14,6 +31,16 @@ type Props = {
 
 export const NumberInputSettings = ({ options, onOptionsChange }: Props) => {
   const { t } = useTranslate();
+
+  useEffect(() => {
+    if (!options?.locale) {
+      const browserLocale = navigator.language;
+      if (browserLocale.match(localeRegex)) {
+        onOptionsChange({ ...options, locale: browserLocale });
+      }
+    }
+  });
+
   const handlePlaceholderChange = (placeholder: string) =>
     onOptionsChange({
       ...options,
@@ -21,6 +48,11 @@ export const NumberInputSettings = ({ options, onOptionsChange }: Props) => {
     });
   const handleButtonLabelChange = (button: string) =>
     onOptionsChange({ ...options, labels: { ...options?.labels, button } });
+  const updateCurrency = (currency: string | undefined) =>
+    onOptionsChange({
+      ...options,
+      currency,
+    });
   const handleMinChange = (
     min?: NonNullable<NumberInputBlock["options"]>["min"],
   ) => onOptionsChange({ ...options, min });
@@ -30,51 +62,144 @@ export const NumberInputSettings = ({ options, onOptionsChange }: Props) => {
   const handleStepChange = (
     step?: NonNullable<NumberInputBlock["options"]>["step"],
   ) => onOptionsChange({ ...options, step });
+  const handleStyleChange = (style: NumberInputStyle | undefined) =>
+    onOptionsChange({
+      ...options,
+      style,
+    });
+  const updateUnit = (unit: NumberInputUnit | undefined) =>
+    onOptionsChange({ ...options, unit });
+  const handleLocaleChange = (locale: string) => {
+    const savableLocale = numberInputOptionsSchema.shape.locale.safeParse(
+      locale,
+    ).success
+      ? locale
+      : (options?.locale ?? navigator.language);
+    onOptionsChange({ ...options, locale: savableLocale });
+  };
   const handleVariableChange = (variable?: Variable) => {
     onOptionsChange({ ...options, variableId: variable?.id });
   };
 
   return (
     <Stack spacing={4}>
-      <TextInput
-        label={t("blocks.inputs.settings.placeholder.label")}
-        defaultValue={
-          options?.labels?.placeholder ??
-          defaultNumberInputOptions.labels.placeholder
-        }
-        onChange={handlePlaceholderChange}
-      />
-      <TextInput
-        label={t("blocks.inputs.settings.button.label")}
-        defaultValue={
-          options?.labels?.button ?? defaultNumberInputOptions.labels.button
-        }
-        onChange={handleButtonLabelChange}
-      />
-      <NumberInput
-        label={t("blocks.inputs.settings.min.label")}
-        defaultValue={options?.min}
-        onValueChange={handleMinChange}
-      />
-      <NumberInput
-        label={t("blocks.inputs.settings.max.label")}
-        defaultValue={options?.max}
-        onValueChange={handleMaxChange}
-      />
-      <NumberInput
-        label={t("blocks.inputs.number.settings.step.label")}
-        defaultValue={options?.step}
-        onValueChange={handleStepChange}
-      />
-      <Stack>
-        <FormLabel mb="0" htmlFor="variable">
+      <Field.Root>
+        <Field.Label>
+          {t("blocks.inputs.settings.placeholder.label")}
+        </Field.Label>
+        <DebouncedTextInputWithVariablesButton
+          defaultValue={
+            options?.labels?.placeholder ?? defaultNumberInputPlaceholder
+          }
+          onValueChange={handlePlaceholderChange}
+        />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>{t("blocks.inputs.settings.button.label")}</Field.Label>
+        <DebouncedTextInputWithVariablesButton
+          defaultValue={
+            options?.labels?.button ?? defaultNumberInputButtonLabel
+          }
+          onValueChange={handleButtonLabelChange}
+        />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>{t("blocks.inputs.settings.min.label")}</Field.Label>
+        <BasicNumberInput
+          defaultValue={options?.min}
+          onValueChange={handleMinChange}
+        />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>{t("blocks.inputs.settings.max.label")}</Field.Label>
+        <BasicNumberInput
+          defaultValue={options?.max}
+          onValueChange={handleMaxChange}
+        />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>
+          {t("blocks.inputs.number.settings.step.label")}
+        </Field.Label>
+        <BasicNumberInput
+          defaultValue={options?.step}
+          onValueChange={handleStepChange}
+        />
+      </Field.Root>
+      <Accordion.Root>
+        <Accordion.Item>
+          <Accordion.Trigger>
+            <Text w="full" textAlign="left">
+              {t("blocks.inputs.number.settings.format.label")}
+            </Text>
+          </Accordion.Trigger>
+          <Accordion.Panel>
+            <BasicSelect
+              items={Object.values(NumberInputStyle).map((style) => ({
+                label: t(numberStyleTranslationKeys[style]),
+                value: style,
+              }))}
+              value={options?.style}
+              defaultValue={defaultNumberInputStyle}
+              onChange={handleStyleChange}
+            />
+            {options?.style === NumberInputStyle.CURRENCY && (
+              <Field.Root>
+                <Field.Label>
+                  {t("blocks.inputs.number.settings.currency.label")}
+                </Field.Label>
+                <BasicSelect
+                  items={currencies.map(({ code, description }) => ({
+                    label: description,
+                    value: code,
+                  }))}
+                  onChange={updateCurrency}
+                  value={options?.currency}
+                />
+              </Field.Root>
+            )}
+            {options?.style === NumberInputStyle.UNIT && (
+              <Field.Root>
+                <Field.Label>
+                  {t("blocks.inputs.number.settings.unit.label")}
+                </Field.Label>
+                <BasicSelect
+                  items={Object.values(NumberInputUnit).map((unit) => ({
+                    label: t(unitTranslationKeys[unit]),
+                    value: unit,
+                  }))}
+                  onChange={updateUnit}
+                  value={options?.unit}
+                />
+              </Field.Root>
+            )}
+            <Field.Root>
+              <Field.Label>
+                {t("blocks.inputs.number.settings.locale.label")}
+              </Field.Label>
+              <Field.Root>
+                <DebouncedTextInputWithVariablesButton
+                  defaultValue={options?.locale}
+                  placeholder="en-US"
+                  onValueChange={handleLocaleChange}
+                />
+                <Field.Description>
+                  {t("blocks.inputs.number.settings.locale.helper")}
+                </Field.Description>
+              </Field.Root>
+            </Field.Root>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+      <Field.Root>
+        <Field.Label>
           {t("blocks.inputs.settings.saveAnswer.label")}
-        </FormLabel>
-        <VariableSearchInput
+        </Field.Label>
+        <VariablesCombobox
           initialVariableId={options?.variableId}
           onSelectVariable={handleVariableChange}
         />
-      </Stack>
+      </Field.Root>
     </Stack>
   );
 };

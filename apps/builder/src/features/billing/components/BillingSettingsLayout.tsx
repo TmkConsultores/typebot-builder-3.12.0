@@ -1,13 +1,12 @@
-import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
 import { Stack } from "@chakra-ui/react";
-import React from "react";
+import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
 import { ChangePlanForm } from "./ChangePlanForm";
 import { CurrentSubscriptionSummary } from "./CurrentSubscriptionSummary";
 import { InvoicesList } from "./InvoicesList";
 import { UsageProgressBars } from "./UsageProgressBars";
 
 export const BillingSettingsLayout = () => {
-  const { workspace, currentRole } = useWorkspace();
+  const { workspace, currentUserMode } = useWorkspace();
 
   if (!workspace) return null;
   return (
@@ -15,7 +14,10 @@ export const BillingSettingsLayout = () => {
       <UsageProgressBars workspace={workspace} />
       <Stack spacing="4">
         <CurrentSubscriptionSummary workspace={workspace} />
-        <ChangePlanForm workspace={workspace} currentRole={currentRole} />
+        <ChangePlanForm
+          workspace={workspace}
+          currentUserMode={currentUserMode}
+        />
       </Stack>
 
       {workspace.stripeId && <InvoicesList workspaceId={workspace.id} />}

@@ -1,16 +1,14 @@
-import { readFileSync } from "fs";
 import { createId } from "@typebot.io/lib/createId";
 import prisma from "@typebot.io/prisma";
-import { DbNull, Plan, WorkspaceRole } from "@typebot.io/prisma/enum";
+import { DbNull } from "@typebot.io/prisma/enum";
 import type { Prisma } from "@typebot.io/prisma/types";
-import type { User } from "@typebot.io/schemas/features/user/schema";
 import type { Typebot, TypebotV6 } from "@typebot.io/typebot/schemas/typebot";
-import type { Workspace } from "@typebot.io/workspaces/schemas";
+import { readFileSync } from "fs";
 import {
   parseTestTypebot,
   parseTypebotToPublicTypebot,
 } from "./databaseHelpers";
-import { proWorkspaceId, userId } from "./databaseSetup";
+import { proWorkspaceId } from "./databaseSetup";
 
 type CreateFakeResultsProps = {
   typebotId: string;
@@ -69,21 +67,21 @@ export const importTypebotInDatabase = async (
   updates?: Partial<Typebot>,
 ) => {
   const typebotFile = JSON.parse(readFileSync(path).toString());
+  const publicId = updates?.id ? `${updates?.id}-public` : createId();
   const typebot = {
     events: null,
     ...typebotFile,
     workspaceId: proWorkspaceId,
+    publicId,
     ...updates,
   };
+
   await prisma.typebot.create({
     data: parseCreateTypebot(typebot),
   });
   return prisma.publicTypebot.create({
     data: {
-      ...parseTypebotToPublicTypebot(
-        updates?.id ? `${updates?.id}-public` : "publicBot",
-        typebot,
-      ),
+      ...parseTypebotToPublicTypebot(publicId, typebot),
       events: typebot.events === null ? DbNull : typebot.events,
     },
   });
@@ -112,40 +110,6 @@ export const deleteWebhooks = async (webhookIds: string[]) => {
     where: { id: { in: webhookIds } },
   });
 };
-
-export const createWorkspaces = async (workspaces: Partial<Workspace>[]) => {
-  const workspaceIds = workspaces.map(
-    (workspace) => workspace.id ?? createId(),
-  );
-  await prisma.workspace.createMany({
-    data: workspaces.map((workspace, index) => ({
-      id: workspaceIds[index],
-      name: "Free workspace",
-      plan: Plan.FREE,
-      ...workspace,
-    })),
-  });
-  await prisma.memberInWorkspace.createMany({
-    data: workspaces.map((_, index) => ({
-      userId,
-      workspaceId: workspaceIds[index]!,
-      role: WorkspaceRole.ADMIN,
-    })),
-  });
-  return workspaceIds;
-};
-
-export const updateUser = (data: Partial<User>) =>
-  prisma.user.update({
-    data: {
-      ...data,
-      onboardingCategories: data.onboardingCategories ?? [],
-      displayedInAppNotifications: data.displayedInAppNotifications ?? DbNull,
-    },
-    where: {
-      id: userId,
-    },
-  });
 
 export const createTypebots = async (partialTypebots: Partial<TypebotV6>[]) => {
   const typebotsWithId = partialTypebots.map((typebot) => {
@@ -183,7 +147,7 @@ export const updateTypebot = async (
 };
 
 export const updateWorkspace = async (
-  id: string,
+  _id: string,
   data: Prisma.Prisma.WorkspaceUncheckedUpdateManyInput,
 ) => {
   await prisma.workspace.updateMany({

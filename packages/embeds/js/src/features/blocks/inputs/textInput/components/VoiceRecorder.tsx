@@ -1,9 +1,11 @@
-import { CloseIcon } from "@/components/icons/CloseIcon";
 import { hexToRgb } from "@typebot.io/lib/hexToRgb";
+import { isTypebotVersionAtLeastV6 } from "@typebot.io/schemas/helpers/isTypebotVersionAtLeastV6";
 import { defaultButtonsBackgroundColor } from "@typebot.io/theme/constants";
 import type { Theme } from "@typebot.io/theme/schemas";
-import clsx from "clsx";
+import { cx } from "@typebot.io/ui/lib/cva";
 import { createEffect, createSignal, onCleanup } from "solid-js";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import type { BotContext } from "@/types";
 import { volumeProcessorCode } from "./VolumeProcessor";
 
 const barWidth = 3;
@@ -16,6 +18,7 @@ const maxDetectedVolumePercent = 90;
 type Props = {
   recordingStatus: "asking" | "started" | "stopped";
   buttonsTheme: NonNullable<Theme["chat"]>["buttons"];
+  context: BotContext;
   onAbortRecording: () => void;
   onRecordingConfirmed: (stream: MediaStream) => void;
 };
@@ -31,11 +34,16 @@ export const VoiceRecorder = (props: Props) => {
   let stream: MediaStream | undefined;
   let bars: number[] = [];
   let recordTimeInterval: NodeJS.Timer | undefined;
-  let lastFrameTime: DOMHighResTimeStamp | undefined = undefined;
+  let lastFrameTime: DOMHighResTimeStamp | undefined;
   let offset = 0;
 
   const fillRgb = hexToRgb(
-    props.buttonsTheme?.backgroundColor ?? defaultButtonsBackgroundColor,
+    props.buttonsTheme?.backgroundColor ??
+      defaultButtonsBackgroundColor[
+        isTypebotVersionAtLeastV6(props.context.typebot.version)
+          ? props.context.typebot.version
+          : "6"
+      ],
   ).join(", ");
 
   const draw = () => {
@@ -151,7 +159,7 @@ export const VoiceRecorder = (props: Props) => {
 
   return (
     <div
-      class={clsx(
+      class={cx(
         "w-full gap-2 items-center transition-opacity px-2 typebot-recorder",
         props.recordingStatus === "started"
           ? "opacity-1 flex"

@@ -1,11 +1,10 @@
-import { gtmHeadSnippet } from "@/lib/google-tag-manager";
 import { env } from "@typebot.io/env";
 import { isNotEmpty } from "@typebot.io/lib/utils";
 import { defaultSettings } from "@typebot.io/settings/constants";
 import type { Settings } from "@typebot.io/settings/schemas";
 import Head from "next/head";
 import Script from "next/script";
-import React from "react";
+import { gtmHeadSnippet } from "@/lib/google-tag-manager";
 
 type SEOProps = {
   url: string;
@@ -24,15 +23,18 @@ export const SEO = ({
     favIconUrl,
     imageUrl,
     googleTagManagerId,
+    allowIndexing,
   } = {},
 }: SEOProps) => (
   <>
     <Head key="seo">
       <title>{title ?? typebotName}</title>
-      {isMatchingViewerUrl ? <meta name="robots" content="noindex" /> : null}
+      {isMatchingViewerUrl && allowIndexing !== true ? (
+        <meta name="robots" content="noindex" />
+      ) : null}
       <link
         rel="icon"
-        type="image/png"
+        type={favIconUrl ? "image/png" : "images/svg+xml"}
         href={
           favIconUrl ??
           defaultSettings.metadata.favIconUrl(env.NEXT_PUBLIC_VIEWER_URL[0])

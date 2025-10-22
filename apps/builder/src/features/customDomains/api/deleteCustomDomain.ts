@@ -1,10 +1,10 @@
-import { isWriteWorkspaceForbidden } from "@/features/workspace/helpers/isWriteWorkspaceForbidden";
-import { authenticatedProcedure } from "@/helpers/server/trpc";
 import { TRPCError } from "@trpc/server";
 import { env } from "@typebot.io/env";
 import prisma from "@typebot.io/prisma";
 import { z } from "@typebot.io/zod";
 import ky, { HTTPError } from "ky";
+import { isWriteWorkspaceForbidden } from "@/features/workspace/helpers/isWriteWorkspaceForbidden";
+import { authenticatedProcedure } from "@/helpers/server/trpc";
 
 export const deleteCustomDomain = authenticatedProcedure
   .meta({
@@ -43,7 +43,7 @@ export const deleteCustomDomain = authenticatedProcedure
     if (!workspace || isWriteWorkspaceForbidden(workspace, user))
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "No workspaces found",
+        message: "Workspace not found",
       });
 
     try {

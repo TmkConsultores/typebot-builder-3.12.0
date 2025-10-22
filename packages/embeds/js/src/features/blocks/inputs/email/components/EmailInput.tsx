@@ -1,11 +1,11 @@
-import { SendButton } from "@/components/SendButton";
-import { ShortTextInput } from "@/components/inputs/ShortTextInput";
-import type { CommandData } from "@/features/commands/types";
-import type { InputSubmitContent } from "@/types";
-import { isMobile } from "@/utils/isMobileSignal";
 import { defaultEmailInputOptions } from "@typebot.io/blocks-inputs/email/constants";
 import type { EmailInputBlock } from "@typebot.io/blocks-inputs/email/schema";
+import { guessDeviceIsMobile } from "@typebot.io/lib/guessDeviceIsMobile";
 import { createSignal, onCleanup, onMount } from "solid-js";
+import { ShortTextInput } from "@/components/inputs/ShortTextInput";
+import { SendButton } from "@/components/SendButton";
+import type { CommandData } from "@/features/commands/types";
+import type { InputSubmitContent } from "@/types";
 
 type Props = {
   block: EmailInputBlock;
@@ -33,7 +33,8 @@ export const EmailInput = (props: Props) => {
   };
 
   onMount(() => {
-    if (!isMobile() && inputRef) inputRef.focus({ preventScroll: true });
+    if (!guessDeviceIsMobile() && inputRef)
+      inputRef.focus({ preventScroll: true });
     window.addEventListener("message", processIncomingEvent);
   });
 
@@ -45,6 +46,7 @@ export const EmailInput = (props: Props) => {
     const { data } = event;
     if (!data.isFromTypebot) return;
     if (data.command === "setInputValue") setInputValue(data.value);
+    if (data.command === "submitInput") submit();
   };
 
   return (

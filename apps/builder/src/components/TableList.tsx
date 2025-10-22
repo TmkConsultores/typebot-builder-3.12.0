@@ -1,15 +1,9 @@
-import { PlusIcon, TrashIcon } from "@/components/icons";
-import {
-  Box,
-  Button,
-  Fade,
-  Flex,
-  IconButton,
-  SlideFade,
-  Stack,
-} from "@chakra-ui/react";
+import { Box, Fade, Flex, SlideFade, Stack } from "@chakra-ui/react";
 import { createId } from "@paralleldrive/cuid2";
-import React, { useEffect, useState } from "react";
+import { Button } from "@typebot.io/ui/components/Button";
+import { PlusSignIcon } from "@typebot.io/ui/icons/PlusSignIcon";
+import { TrashIcon } from "@typebot.io/ui/icons/TrashIcon";
+import { useEffect, useState } from "react";
 
 const defaultItem = {
   id: createId(),
@@ -111,18 +105,20 @@ export const TableList = <T extends object>({
               in={showDeleteIndex === itemIndex}
               style={{
                 position: "absolute",
-                left: "-15px",
-                top: "-15px",
+                left: "-8px",
+                top: "-8px",
               }}
               unmountOnExit
             >
-              <IconButton
-                icon={<TrashIcon />}
+              <Button
+                size="icon"
                 aria-label="Remove cell"
                 onClick={deleteItem(itemIndex)}
-                size="sm"
-                shadow="md"
-              />
+                variant="secondary"
+                className="shadow-md size-6"
+              >
+                <TrashIcon />
+              </Button>
             </Fade>
             {isOrdered && (
               <>
@@ -136,14 +132,15 @@ export const TableList = <T extends object>({
                     }}
                     unmountOnExit
                   >
-                    <IconButton
+                    <Button
+                      size="icon"
                       aria-label={addLabel}
-                      icon={<PlusIcon />}
-                      size="xs"
-                      shadow="md"
-                      colorScheme="blue"
                       onClick={insertItem(itemIndex - 1)}
-                    />
+                      variant="secondary"
+                      className="shadow-md size-6"
+                    >
+                      <PlusSignIcon />
+                    </Button>
                   </SlideFade>
                 )}
                 <SlideFade
@@ -155,14 +152,15 @@ export const TableList = <T extends object>({
                   }}
                   unmountOnExit
                 >
-                  <IconButton
+                  <Button
+                    size="icon"
                     aria-label={addLabel}
-                    icon={<PlusIcon />}
-                    size="xs"
-                    shadow="md"
-                    colorScheme="blue"
                     onClick={insertItem(itemIndex)}
-                  />
+                    variant="secondary"
+                    className="shadow-md size-6"
+                  >
+                    <PlusSignIcon />
+                  </Button>
                 </SlideFade>
               </>
             )}
@@ -171,11 +169,11 @@ export const TableList = <T extends object>({
       ))}
       {(!isOrdered || items.length === 0) && (
         <Button
-          leftIcon={<PlusIcon />}
           onClick={createItem}
-          flexShrink={0}
-          colorScheme="blue"
+          className="flex-shrink-0"
+          variant="secondary"
         >
+          <PlusSignIcon />
           {addLabel}
         </Button>
       )}

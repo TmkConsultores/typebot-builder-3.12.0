@@ -1,27 +1,9 @@
-import { DropdownList } from "@/components/DropdownList";
-import { SwitchWithRelatedSettings } from "@/components/SwitchWithRelatedSettings";
-import { TableList, type TableListItemProps } from "@/components/TableList";
-import { NumberInput } from "@/components/inputs";
-import { CodeEditor } from "@/components/inputs/CodeEditor";
-import { SwitchWithLabel } from "@/components/inputs/SwitchWithLabel";
-import { useTypebot } from "@/features/editor/providers/TypebotProvider";
-import { useToast } from "@/hooks/useToast";
+import { HStack, Text } from "@chakra-ui/react";
 import {
-  Accordion,
-  AccordionButton,
-  AccordionIcon,
-  AccordionItem,
-  AccordionPanel,
-  Button,
-  HStack,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
-import {
-  HttpMethod,
   defaultHttpRequestAttributes,
   defaultHttpRequestBlockOptions,
   defaultTimeout,
+  HttpMethod,
   maxTimeout,
 } from "@typebot.io/blocks-integrations/httpRequest/constants";
 import type {
@@ -31,9 +13,21 @@ import type {
   ResponseVariableMapping,
   VariableForTest,
 } from "@typebot.io/blocks-integrations/httpRequest/schema";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
+import { Button } from "@typebot.io/ui/components/Button";
+import { Field } from "@typebot.io/ui/components/Field";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { Switch } from "@typebot.io/ui/components/Switch";
 import { useMemo, useState } from "react";
+import { BasicNumberInput } from "@/components/inputs/BasicNumberInput";
+import { BasicSelect } from "@/components/inputs/BasicSelect";
+import { CodeEditor } from "@/components/inputs/CodeEditor";
+import { TableList, type TableListItemProps } from "@/components/TableList";
+import { CredentialsDropdown } from "@/features/credentials/components/CredentialsDropdown";
+import { useTypebot } from "@/features/editor/providers/TypebotProvider";
+import { toast } from "@/lib/toast";
+import { computeDeepKeysMappingSuggestionList } from "../helpers/computeDeepKeysMappingSuggestionList";
 import { convertVariablesForTestToVariables } from "../helpers/convertVariablesForTestToVariables";
-import { getDeepKeys } from "../helpers/getDeepKeys";
 import { executeHttpRequest } from "../queries/executeHttpRequestQuery";
 import { HeadersInputs, QueryParamsInputs } from "./KeyValueInputs";
 import { DataVariableInputs } from "./ResponseMappingInputs";
@@ -45,6 +39,7 @@ type Props = {
   options: HttpRequestBlock["options"];
   onHttpRequestChange: (httpRequest: HttpRequest) => void;
   onOptionsChange: (options: HttpRequestBlock["options"]) => void;
+  onNewTestResponse?: () => void;
 };
 
 export const HttpRequestAdvancedConfigForm = ({
@@ -53,14 +48,14 @@ export const HttpRequestAdvancedConfigForm = ({
   options,
   onHttpRequestChange,
   onOptionsChange,
+  onNewTestResponse,
 }: Props) => {
   const { typebot, save } = useTypebot();
   const [isTestResponseLoading, setIsTestResponseLoading] = useState(false);
   const [testResponse, setTestResponse] = useState<string>();
   const [responseKeys, setResponseKeys] = useState<string[]>([]);
-  const { showToast } = useToast();
 
-  const updateMethod = (method: HttpMethod) =>
+  const updateMethod = (method: HttpMethod | undefined) =>
     onHttpRequestChange({ ...httpRequest, method });
 
   const updateQueryParams = (queryParams: KeyValue[]) =>
@@ -78,9 +73,6 @@ export const HttpRequestAdvancedConfigForm = ({
   const updateResponseVariableMapping = (
     responseVariableMapping: ResponseVariableMapping[],
   ) => onOptionsChange({ ...options, responseVariableMapping });
-
-  const updateAdvancedConfig = (isAdvancedConfig: boolean) =>
-    onOptionsChange({ ...options, isAdvancedConfig });
 
   const updateIsCustomBody = (isCustomBody: boolean) =>
     onOptionsChange({ ...options, isCustomBody });
@@ -101,11 +93,11 @@ export const HttpRequestAdvancedConfigForm = ({
       ),
       { blockId },
     );
-    if (error)
-      return showToast({ title: error.name, description: error.message });
+    if (error) return toast({ description: error.message });
     setTestResponse(JSON.stringify(data, undefined, 2));
-    setResponseKeys(getDeepKeys(data));
+    setResponseKeys(computeDeepKeysMappingSuggestionList(data));
     setIsTestResponseLoading(false);
+    onNewTestResponse?.();
   };
 
   const updateIsExecutedOnClient = (isExecutedOnClient: boolean) =>
@@ -119,130 +111,138 @@ export const HttpRequestAdvancedConfigForm = ({
     [responseKeys],
   );
 
+  const updateProxyCredentialsId = (proxyCredentialsId: string | undefined) =>
+    onOptionsChange({ ...options, proxyCredentialsId });
+
   const isCustomBody =
     options?.isCustomBody ?? defaultHttpRequestBlockOptions.isCustomBody;
 
   return (
     <>
-      <SwitchWithRelatedSettings
-        label="Advanced configuration"
-        initialValue={
-          options?.isAdvancedConfig ??
-          defaultHttpRequestBlockOptions.isAdvancedConfig
-        }
-        onCheckChange={updateAdvancedConfig}
-      >
-        <SwitchWithLabel
-          label="Execute on client"
-          moreInfoContent="If enabled, the httpRequest will be executed on the client. It means it will be executed in the browser of your visitor. Make sure to enable CORS and do not expose sensitive data."
-          initialValue={
-            options?.isExecutedOnClient ??
-            defaultHttpRequestBlockOptions.isExecutedOnClient
-          }
-          onCheckChange={updateIsExecutedOnClient}
-        />
-        <HStack justify="space-between">
-          <Text>Method:</Text>
-          <DropdownList
-            currentItem={
-              (httpRequest?.method ??
-                defaultHttpRequestAttributes.method) as HttpMethod
-            }
-            onItemSelect={updateMethod}
-            items={Object.values(HttpMethod)}
-          />
-        </HStack>
-        <Accordion allowMultiple>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Query params
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pt="4">
-              <TableList<KeyValue>
-                initialItems={httpRequest?.queryParams}
-                onItemsChange={updateQueryParams}
-                addLabel="Add a param"
-              >
-                {(props) => <QueryParamsInputs {...props} />}
-              </TableList>
-            </AccordionPanel>
-          </AccordionItem>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Headers
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pt="4">
-              <TableList<KeyValue>
-                initialItems={httpRequest?.headers}
-                onItemsChange={updateHeaders}
-                addLabel="Add a value"
-              >
-                {(props) => <HeadersInputs {...props} />}
-              </TableList>
-            </AccordionPanel>
-          </AccordionItem>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Body
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel py={4} as={Stack} spacing="6">
-              <SwitchWithLabel
-                label="Custom body"
-                initialValue={isCustomBody}
-                onCheckChange={updateIsCustomBody}
+      <Accordion.Root>
+        <Accordion.Item>
+          <Accordion.Trigger>Advanced configuration</Accordion.Trigger>
+          <Accordion.Panel>
+            <Field.Root className="flex-row items-center">
+              <Switch
+                checked={
+                  options?.isExecutedOnClient ??
+                  defaultHttpRequestBlockOptions.isExecutedOnClient
+                }
+                onCheckedChange={updateIsExecutedOnClient}
               />
-              {isCustomBody && (
-                <CodeEditor
-                  defaultValue={httpRequest?.body}
-                  lang="json"
-                  onChange={updateBody}
-                  debounceTimeout={0}
-                />
-              )}
-            </AccordionPanel>
-          </AccordionItem>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Advanced parameters
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pt="4">
-              <NumberInput
-                label="Timeout (s)"
-                defaultValue={options?.timeout ?? defaultTimeout}
-                min={1}
-                max={maxTimeout}
-                onValueChange={updateTimeout}
-                withVariableButton={false}
+              <Field.Label>
+                Execute on client{" "}
+                <MoreInfoTooltip>
+                  If enabled, the httpRequest will be executed on the client. It
+                  means it will be executed in the browser of your visitor. Make
+                  sure to enable CORS and do not expose sensitive data.
+                </MoreInfoTooltip>
+              </Field.Label>
+            </Field.Root>
+            <HStack justify="space-between">
+              <Text>Method:</Text>
+              <BasicSelect
+                value={httpRequest?.method}
+                defaultValue={defaultHttpRequestAttributes.method}
+                onChange={updateMethod}
+                items={Object.values(HttpMethod)}
               />
-            </AccordionPanel>
-          </AccordionItem>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Variable values for test
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pt="4">
-              <TableList<VariableForTest>
-                initialItems={options?.variablesForTest}
-                onItemsChange={updateVariablesForTest}
-                addLabel="Add an entry"
-              >
-                {(props) => <VariableForTestInputs {...props} />}
-              </TableList>
-            </AccordionPanel>
-          </AccordionItem>
-        </Accordion>
-      </SwitchWithRelatedSettings>
+            </HStack>
+            <Accordion.Root>
+              <Accordion.Item>
+                <Accordion.Trigger>Query params</Accordion.Trigger>
+                <Accordion.Panel>
+                  <TableList<KeyValue>
+                    initialItems={httpRequest?.queryParams}
+                    onItemsChange={updateQueryParams}
+                    addLabel="Add a param"
+                  >
+                    {(props) => <QueryParamsInputs {...props} />}
+                  </TableList>
+                </Accordion.Panel>
+              </Accordion.Item>
+              <Accordion.Item>
+                <Accordion.Trigger>Headers</Accordion.Trigger>
+                <Accordion.Panel>
+                  <TableList<KeyValue>
+                    initialItems={httpRequest?.headers}
+                    onItemsChange={updateHeaders}
+                    addLabel="Add a value"
+                  >
+                    {(props) => <HeadersInputs {...props} />}
+                  </TableList>
+                </Accordion.Panel>
+              </Accordion.Item>
+              <Accordion.Item>
+                <Accordion.Trigger>Body</Accordion.Trigger>
+                <Accordion.Panel>
+                  <Field.Root className="flex-row items-center">
+                    <Switch
+                      checked={isCustomBody}
+                      onCheckedChange={updateIsCustomBody}
+                    />
+                    <Field.Label>Custom body</Field.Label>
+                  </Field.Root>
+                  {isCustomBody && (
+                    <CodeEditor
+                      defaultValue={httpRequest?.body}
+                      lang="json"
+                      onChange={updateBody}
+                      debounceTimeout={0}
+                      withLineNumbers={true}
+                    />
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
+              <Accordion.Item>
+                <Accordion.Trigger>Advanced parameters</Accordion.Trigger>
+                <Accordion.Panel>
+                  {typebot && (
+                    <CredentialsDropdown
+                      type="http proxy"
+                      hideIfNoCredentials
+                      scope={{
+                        type: "workspace",
+                        workspaceId: typebot.workspaceId,
+                      }}
+                      currentCredentialsId={options?.proxyCredentialsId}
+                      onCredentialsSelect={updateProxyCredentialsId}
+                      onCreateNewClick={undefined}
+                      credentialsName="HTTP proxy"
+                    />
+                  )}
+                  <Field.Root className="flex-row">
+                    <Field.Label>Timeout (s)</Field.Label>
+                    <BasicNumberInput
+                      defaultValue={options?.timeout ?? defaultTimeout}
+                      min={1}
+                      max={maxTimeout}
+                      onValueChange={updateTimeout}
+                      withVariableButton={false}
+                    />
+                  </Field.Root>
+                </Accordion.Panel>
+              </Accordion.Item>
+              <Accordion.Item>
+                <Accordion.Trigger>Variable values for test</Accordion.Trigger>
+                <Accordion.Panel>
+                  <TableList<VariableForTest>
+                    initialItems={options?.variablesForTest}
+                    onItemsChange={updateVariablesForTest}
+                    addLabel="Add an entry"
+                  >
+                    {(props) => <VariableForTestInputs {...props} />}
+                  </TableList>
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion.Root>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+
       {httpRequest?.url && (
-        <Button
-          onClick={executeTestRequest}
-          colorScheme="blue"
-          isLoading={isTestResponseLoading}
-        >
+        <Button onClick={executeTestRequest} disabled={isTestResponseLoading}>
           Test the request
         </Button>
       )}
@@ -252,13 +252,10 @@ export const HttpRequestAdvancedConfigForm = ({
       {(testResponse ||
         (options?.responseVariableMapping &&
           options.responseVariableMapping.length > 0)) && (
-        <Accordion allowMultiple>
-          <AccordionItem>
-            <AccordionButton justifyContent="space-between">
-              Save in variables
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pt="4">
+        <Accordion.Root>
+          <Accordion.Item>
+            <Accordion.Trigger>Save in variables</Accordion.Trigger>
+            <Accordion.Panel>
               <TableList<ResponseVariableMapping>
                 initialItems={options?.responseVariableMapping}
                 onItemsChange={updateResponseVariableMapping}
@@ -266,9 +263,9 @@ export const HttpRequestAdvancedConfigForm = ({
               >
                 {(props) => <ResponseMappingInputs {...props} />}
               </TableList>
-            </AccordionPanel>
-          </AccordionItem>
-        </Accordion>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
       )}
     </>
   );

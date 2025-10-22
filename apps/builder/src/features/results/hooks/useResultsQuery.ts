@@ -1,5 +1,6 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import type { timeFilterValues } from "@/features/analytics/constants";
-import { trpc } from "@/lib/trpc";
+import { trpc } from "@/lib/queryClient";
 
 type Params = {
   timeFilter: (typeof timeFilterValues)[number];
@@ -10,9 +11,10 @@ type Params = {
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export const useResultsQuery = ({ timeFilter, typebotId, onError }: Params) => {
-  const { data, error, fetchNextPage, hasNextPage, refetch } =
-    trpc.results.getResults.useInfiniteQuery(
+  const { data, error, fetchNextPage, hasNextPage, refetch } = useInfiniteQuery(
+    trpc.results.getResults.infiniteQueryOptions(
       {
+        cursor: 0,
         timeZone,
         timeFilter,
         typebotId,
@@ -20,7 +22,8 @@ export const useResultsQuery = ({ timeFilter, typebotId, onError }: Params) => {
       {
         getNextPageParam: (lastPage) => lastPage.nextCursor,
       },
-    );
+    ),
+  );
 
   if (error && onError) onError(error.message);
   return {

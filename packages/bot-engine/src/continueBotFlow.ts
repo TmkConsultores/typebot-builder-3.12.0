@@ -5,80 +5,98 @@ import {
   isInputBlock,
 } from "@typebot.io/blocks-core/helpers";
 import type { Block } from "@typebot.io/blocks-core/schemas/schema";
-import { defaultChoiceInputOptions } from "@typebot.io/blocks-inputs/choice/constants";
 import { InputBlockType } from "@typebot.io/blocks-inputs/constants";
 import { defaultEmailInputOptions } from "@typebot.io/blocks-inputs/email/constants";
-import { defaultFileInputOptions } from "@typebot.io/blocks-inputs/file/constants";
 import { defaultPaymentInputOptions } from "@typebot.io/blocks-inputs/payment/constants";
-import { defaultPictureChoiceOptions } from "@typebot.io/blocks-inputs/pictureChoice/constants";
 import type { InputBlock } from "@typebot.io/blocks-inputs/schema";
 import { IntegrationBlockType } from "@typebot.io/blocks-integrations/constants";
 import { LogicBlockType } from "@typebot.io/blocks-logic/constants";
-import { env } from "@typebot.io/env";
+import type {
+  ContinueChatResponse,
+  InputMessage,
+  Message,
+} from "@typebot.io/chat-api/schemas";
+import type {
+  SessionState,
+  TypebotInSession,
+} from "@typebot.io/chat-session/schemas";
+import { EventType } from "@typebot.io/events/constants";
+import type { InvalidReplyEvent, ReplyEvent } from "@typebot.io/events/schemas";
 import { forgedBlocks } from "@typebot.io/forge-repository/definitions";
 import type { ForgedBlock } from "@typebot.io/forge-repository/schemas";
-import { getBlockById } from "@typebot.io/groups/helpers";
+import { getBlockById } from "@typebot.io/groups/helpers/getBlockById";
 import type { Group } from "@typebot.io/groups/schemas";
-import { isURL } from "@typebot.io/lib/isURL";
-import { stringifyError } from "@typebot.io/lib/stringifyError";
-import { byId, isDefined } from "@typebot.io/lib/utils";
-import type { Prisma } from "@typebot.io/prisma/types";
+import { parseUnknownError } from "@typebot.io/lib/parseUnknownError";
+import { byId, isDefined, isNotDefined } from "@typebot.io/lib/utils";
 import type { AnswerInSessionState } from "@typebot.io/results/schemas/answers";
+import type { SessionStore } from "@typebot.io/runtime-session-store";
+import { defaultSystemMessages } from "@typebot.io/settings/constants";
 import { parseVariables } from "@typebot.io/variables/parseVariables";
 import type {
   SetVariableHistoryItem,
   Variable,
 } from "@typebot.io/variables/schemas";
-import { resetVariablesGlobals } from "@typebot.io/variables/store";
-import { parseButtonsReply } from "./blocks/inputs/buttons/parseButtonsReply";
-import { parseDateReply } from "./blocks/inputs/date/parseDateReply";
-import { formatEmail } from "./blocks/inputs/email/formatEmail";
-import { parseNumber } from "./blocks/inputs/number/parseNumber";
-import { validateNumber } from "./blocks/inputs/number/validateNumber";
-import { formatPhoneNumber } from "./blocks/inputs/phone/formatPhoneNumber";
-import { parsePictureChoicesReply } from "./blocks/inputs/pictureChoice/parsePictureChoicesReply";
-import { validateRatingReply } from "./blocks/inputs/rating/validateRatingReply";
 import { saveDataInResponseVariableMapping } from "./blocks/integrations/httpRequest/saveDataInResponseVariableMapping";
 import { resumeChatCompletion } from "./blocks/integrations/legacy/openai/resumeChatCompletion";
-import { executeGroup, parseInput } from "./executeGroup";
-import { getNextGroup } from "./getNextGroup";
-import { resetGlobals } from "./globals";
+import { executeCommandEvent } from "./events/executeCommandEvent";
+import { executeInvalidReplyEvent } from "./events/executeInvalidReplyEvent";
+import { executeReplyEvent } from "./events/executeReplyEvent";
+import { formatInputForChatResponse } from "./formatInputForChatResponse";
+import { getReplyOutgoingEdge } from "./getReplyOutgoingEdge";
 import { saveAnswer } from "./queries/saveAnswer";
 import { resetSessionState } from "./resetSessionState";
-import type { ContinueChatResponse, Message } from "./schemas/api";
-import type { SessionState } from "./schemas/chatSession";
 import { startBotFlow } from "./startBotFlow";
-import type { ParsedReply } from "./types";
+import type { ContinueBotFlowResponse, SkipReply, SuccessReply } from "./types";
 import { updateVariablesInSession } from "./updateVariablesInSession";
+import { validateAndParseInputMessage } from "./validateAndParseInputMessage";
+import { walkFlowForward } from "./walkFlowForward";
 
 type Params = {
   version: 1 | 2;
   state: SessionState;
-  startTime?: number;
   textBubbleContentFormat: "richText" | "markdown";
+  sessionStore: SessionStore;
+  skipReplyEvent?: boolean;
 };
+
 export const continueBotFlow = async (
   reply: Message | undefined,
-  { state, version, startTime, textBubbleContentFormat }: Params,
-): Promise<
-  ContinueChatResponse & {
-    newSessionState: SessionState;
-    visitedEdges: Prisma.VisitedEdge[];
-    setVariableHistory: SetVariableHistoryItem[];
-  }
-> => {
-  resetGlobals();
-  resetVariablesGlobals();
+  {
+    state,
+    version,
+    textBubbleContentFormat,
+    sessionStore,
+    skipReplyEvent,
+  }: Params,
+): Promise<ContinueBotFlowResponse> => {
   if (!state.currentBlockId)
     return startBotFlow({
+      message: reply,
       state: resetSessionState(state),
       version,
       textBubbleContentFormat,
+      sessionStore,
+    });
+
+  let newSessionState = state;
+  const setVariableHistory: SetVariableHistoryItem[] = [];
+
+  if (reply?.type === "command") {
+    newSessionState = executeCommandEvent({
+      state,
+      command: reply.command,
+    });
+  }
+
+  if (!newSessionState.currentBlockId)
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Current block id is not set",
     });
 
   const { block, group, blockIndex } = getBlockById(
-    state.currentBlockId,
-    state.typebotsQueue[0].typebot.groups,
+    newSessionState.currentBlockId,
+    newSessionState.typebotsQueue[0].typebot.groups,
   );
 
   if (!block)
@@ -89,77 +107,127 @@ export const continueBotFlow = async (
 
   const nonInputProcessResult = await processNonInputBlock({
     block,
-    state,
+    state: newSessionState,
     reply,
+    sessionStore,
   });
 
-  let newSessionState = nonInputProcessResult.newSessionState;
-  const { setVariableHistory, firstBubbleWasStreamed } = nonInputProcessResult;
+  newSessionState = nonInputProcessResult.newSessionState;
+  setVariableHistory.push(...nonInputProcessResult.setVariableHistory);
+  const { firstBubbleWasStreamed } = nonInputProcessResult;
 
-  let formattedReply: string | undefined;
+  let continueReply: SuccessReply | SkipReply | undefined;
 
-  if (isInputBlock(block)) {
-    const parsedReplyResult = await parseReply(newSessionState)(reply, block);
+  if (isInputBlock(block) && isInputMessage(reply)) {
+    const parsedReplyResult = validateAndParseInputMessage(reply, {
+      block,
+      variables: newSessionState.typebotsQueue[0].typebot.variables,
+      sessionStore,
+    });
 
-    if (parsedReplyResult.status === "fail")
-      return {
-        ...(await parseRetryMessage(newSessionState)(
-          block,
+    if (
+      parsedReplyResult.status === "success" &&
+      parsedReplyResult.variablesToUpdate
+    ) {
+      const { updatedState, newSetVariableHistory } = updateVariablesInSession({
+        state: newSessionState,
+        newVariables: parsedReplyResult.variablesToUpdate,
+        currentBlockId: block.id,
+      });
+      newSessionState = updatedState;
+      setVariableHistory.push(...newSetVariableHistory);
+    }
+
+    const invalidReplyEvent =
+      parsedReplyResult.status === "fail"
+        ? findInvalidReplyEvent(newSessionState)
+        : undefined;
+
+    if (!skipReplyEvent && !invalidReplyEvent) {
+      const replyEvent = findReplyEvent(newSessionState);
+      if (replyEvent) {
+        const { updatedState, newSetVariableHistory } = executeReplyEvent(
+          replyEvent,
+          {
+            state: newSessionState,
+            reply,
+          },
+        );
+        newSessionState = updatedState;
+        setVariableHistory.push(...newSetVariableHistory);
+        return continueBotFlow(undefined, {
+          state: newSessionState,
+          version,
           textBubbleContentFormat,
-        )),
+          sessionStore,
+        });
+      }
+    }
+
+    if (parsedReplyResult.status === "fail") {
+      if (invalidReplyEvent) {
+        const { updatedState, newSetVariableHistory } =
+          executeInvalidReplyEvent(invalidReplyEvent, {
+            state: newSessionState,
+            reply,
+          });
+        newSessionState = updatedState;
+        setVariableHistory.push(...newSetVariableHistory);
+        return continueBotFlow(undefined, {
+          state: newSessionState,
+          version,
+          textBubbleContentFormat,
+          sessionStore,
+        });
+      }
+      return {
+        ...(await parseRetryMessage(block, {
+          textBubbleContentFormat,
+          sessionStore,
+          state: newSessionState,
+        })),
         newSessionState,
         visitedEdges: [],
         setVariableHistory: [],
       };
+    }
 
-    formattedReply =
-      "reply" in parsedReplyResult && reply?.type === "text"
-        ? parsedReplyResult.reply
+    const formattedReply =
+      "content" in parsedReplyResult && reply?.type === "text"
+        ? parsedReplyResult.content
         : undefined;
     newSessionState = await processAndSaveAnswer(
-      state,
+      newSessionState,
       block,
     )(
       isDefined(formattedReply)
         ? { ...reply, type: "text", text: formattedReply }
         : reply,
     );
+    continueReply = parsedReplyResult;
   }
+
+  const nextEdge = getReplyOutgoingEdge(continueReply, {
+    block,
+    variables: newSessionState.typebotsQueue[0].typebot.variables,
+    sessionStore,
+  });
+
+  const content =
+    continueReply && "content" in continueReply
+      ? continueReply.content
+      : undefined;
+  const lastMessageNewFormat =
+    reply?.type === "text" && content !== reply?.text ? content : undefined;
 
   const groupHasMoreBlocks = blockIndex < group.blocks.length - 1;
 
-  const { edgeId: nextEdgeId, isOffDefaultPath } = getOutgoingEdgeId(
-    newSessionState,
-  )(block, formattedReply);
-
-  const lastMessageNewFormat =
-    reply?.type === "text" && formattedReply !== reply?.text
-      ? formattedReply
-      : undefined;
-
-  if (groupHasMoreBlocks && !nextEdgeId) {
-    const chatReply = await executeGroup(
-      {
-        ...group,
-        blocks: group.blocks.slice(blockIndex + 1),
-      } as Group,
-      {
-        version,
-        state: newSessionState,
-        visitedEdges: [],
-        setVariableHistory,
-        firstBubbleWasStreamed,
-        startTime,
-        textBubbleContentFormat,
-      },
-    );
-    return {
-      ...chatReply,
-      lastMessageNewFormat,
-    };
-  }
-
-  if (!nextEdgeId && state.typebotsQueue.length === 1)
+  if (
+    !nextEdge &&
+    !groupHasMoreBlocks &&
+    (newSessionState.typebotsQueue[0].queuedEdgeIds ?? []).length === 0 &&
+    newSessionState.typebotsQueue.length === 1
+  )
     return {
       messages: [],
       newSessionState,
@@ -168,35 +236,79 @@ export const continueBotFlow = async (
       setVariableHistory,
     };
 
-  const nextGroup = await getNextGroup({
-    state: newSessionState,
-    edgeId: nextEdgeId,
-    isOffDefaultPath,
-  });
+  const walkStartingPoint =
+    groupHasMoreBlocks && !nextEdge
+      ? {
+          type: "group" as const,
+          group: {
+            ...group,
+            blocks: group.blocks.slice(blockIndex + 1),
+          } as Group,
+        }
+      : {
+          type: "nextEdge" as const,
+          nextEdge,
+        };
 
-  newSessionState = nextGroup.newSessionState;
-
-  if (!nextGroup.group)
-    return {
-      messages: [],
-      newSessionState,
-      lastMessageNewFormat,
-      visitedEdges: nextGroup.visitedEdge ? [nextGroup.visitedEdge] : [],
-      setVariableHistory,
-    };
-
-  const chatReply = await executeGroup(nextGroup.group, {
+  const executionResponse = await walkFlowForward(walkStartingPoint, {
     version,
     state: newSessionState,
-    firstBubbleWasStreamed,
-    visitedEdges: nextGroup.visitedEdge ? [nextGroup.visitedEdge] : [],
     setVariableHistory,
-    startTime,
+    skipFirstMessageBubble: firstBubbleWasStreamed,
     textBubbleContentFormat,
+    sessionStore,
   });
 
+  // Is resuming from a reply event flow
+  if (
+    executionResponse.input &&
+    executionResponse.newSessionState.returnMark?.status === "called" &&
+    executionResponse.newSessionState.returnMark?.autoResumeMessage &&
+    executionResponse.newSessionState.returnMark.blockId ===
+      executionResponse.input.id
+  ) {
+    const resumeContinueFlowResponse = await continueBotFlow(
+      executionResponse.newSessionState.returnMark.autoResumeMessage,
+      {
+        state: {
+          ...executionResponse.newSessionState,
+          returnMark: undefined,
+        },
+        version,
+        textBubbleContentFormat,
+        sessionStore,
+        skipReplyEvent: true,
+      },
+    );
+
+    return {
+      ...resumeContinueFlowResponse,
+      messages: executionResponse.messages.concat(
+        resumeContinueFlowResponse.messages,
+      ),
+      clientSideActions: executionResponse.clientSideActions.concat(
+        resumeContinueFlowResponse.clientSideActions ?? [],
+      ),
+      logs: executionResponse.logs.concat(
+        resumeContinueFlowResponse.logs ?? [],
+      ),
+      setVariableHistory: executionResponse.setVariableHistory.concat(
+        resumeContinueFlowResponse.setVariableHistory ?? [],
+      ),
+      visitedEdges: executionResponse.visitedEdges.concat(
+        resumeContinueFlowResponse.visitedEdges ?? [],
+      ),
+    };
+  }
+
   return {
-    ...chatReply,
+    messages: executionResponse.messages,
+    input: executionResponse.input,
+    clientSideActions: executionResponse.clientSideActions,
+    logs: executionResponse.logs,
+    newSessionState: executionResponse.newSessionState,
+    visitedEdges: executionResponse.visitedEdges,
+    setVariableHistory: executionResponse.setVariableHistory,
     lastMessageNewFormat,
   };
 };
@@ -205,10 +317,12 @@ const processNonInputBlock = async ({
   block,
   state,
   reply,
+  sessionStore,
 }: {
   block: Block;
   state: SessionState;
   reply: Message | undefined;
+  sessionStore: SessionStore;
 }) => {
   if (reply?.type !== "text")
     return {
@@ -257,11 +371,16 @@ const processNonInputBlock = async ({
     try {
       response = JSON.parse(reply.text);
     } catch (err) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Provided response is not valid JSON",
-        cause: stringifyError(err),
-      });
+      if (block.type === IntegrationBlockType.HTTP_REQUEST)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Provided response is not valid JSON",
+          cause: (await parseUnknownError({ err })).description,
+        });
+      response = {
+        statusCode: 200,
+        data: reply.text,
+      };
     }
     const result = saveDataInResponseVariableMapping({
       state,
@@ -270,6 +389,7 @@ const processNonInputBlock = async ({
       responseVariableMapping: block.options?.responseVariableMapping,
       outgoingEdgeId: block.outgoingEdgeId,
       response,
+      sessionStore,
     });
     if (result.newSessionState) newSessionState = result.newSessionState;
   } else if (isForgedBlockType(block.type)) {
@@ -332,7 +452,7 @@ const processNonInputBlock = async ({
 
 const processAndSaveAnswer =
   (state: SessionState, block: InputBlock) =>
-  async (reply: Message | undefined): Promise<SessionState> => {
+  async (reply: InputMessage | undefined): Promise<SessionState> => {
     if (!reply) return state;
     return saveAnswerInDb(state, block)(reply);
   };
@@ -463,55 +583,84 @@ const saveInputVarIfAny = ({
   return updatedState;
 };
 
-const parseRetryMessage =
-  (state: SessionState) =>
-  async (
-    block: InputBlock,
-    textBubbleContentFormat: "richText" | "markdown",
-  ): Promise<Pick<ContinueChatResponse, "messages" | "input">> => {
-    const retryMessage =
-      block.options &&
-      "retryMessageContent" in block.options &&
-      block.options.retryMessageContent
-        ? parseVariables(state.typebotsQueue[0].typebot.variables)(
-            block.options.retryMessageContent,
-          )
-        : parseDefaultRetryMessage(block);
-    return {
-      messages: [
-        {
-          id: block.id,
-          type: BubbleBlockType.TEXT,
-          content:
-            textBubbleContentFormat === "richText"
-              ? {
-                  type: "richText",
-                  richText: [{ type: "p", children: [{ text: retryMessage }] }],
-                }
-              : {
-                  type: "markdown",
-                  markdown: retryMessage,
-                },
-        },
-      ],
-      input: await parseInput(state)(block),
-    };
+const parseRetryMessage = async (
+  block: InputBlock,
+  {
+    textBubbleContentFormat,
+    sessionStore,
+    state,
+  }: {
+    textBubbleContentFormat: "richText" | "markdown";
+    sessionStore: SessionStore;
+    state: SessionState;
+  },
+): Promise<Pick<ContinueChatResponse, "messages" | "input">> => {
+  const retryMessage =
+    block.options &&
+    "retryMessageContent" in block.options &&
+    block.options.retryMessageContent
+      ? parseVariables(block.options.retryMessageContent, {
+          variables: state.typebotsQueue[0].typebot.variables,
+          sessionStore,
+        })
+      : parseDefaultRetryMessage(block, {
+          currentTypebot: state.typebotsQueue[0].typebot,
+          sessionStore,
+        });
+  return {
+    messages: [
+      {
+        id: block.id,
+        type: BubbleBlockType.TEXT,
+        content:
+          textBubbleContentFormat === "richText"
+            ? {
+                type: "richText",
+                richText: [{ type: "p", children: [{ text: retryMessage }] }],
+              }
+            : {
+                type: "markdown",
+                markdown: retryMessage,
+              },
+      },
+    ],
+    input: await formatInputForChatResponse(block, {
+      variables: state.typebotsQueue[0].typebot.variables,
+      isPreview: isNotDefined(state.typebotsQueue[0].resultId),
+      workspaceId: state.workspaceId,
+      sessionStore,
+    }),
   };
+};
 
-const parseDefaultRetryMessage = (block: InputBlock): string => {
+const parseDefaultRetryMessage = (
+  block: InputBlock,
+  {
+    currentTypebot,
+    sessionStore,
+  }: {
+    currentTypebot: TypebotInSession;
+    sessionStore: SessionStore;
+  },
+): string => {
   switch (block.type) {
     case InputBlockType.EMAIL:
       return defaultEmailInputOptions.retryMessageContent;
     case InputBlockType.PAYMENT:
       return defaultPaymentInputOptions.retryMessageContent;
     default:
-      return "Invalid message. Please, try again.";
+      return currentTypebot.systemMessages?.invalidMessage
+        ? parseVariables(currentTypebot.systemMessages.invalidMessage, {
+            variables: currentTypebot.variables,
+            sessionStore,
+          })
+        : defaultSystemMessages.invalidMessage;
   }
 };
 
 const saveAnswerInDb =
   (state: SessionState, block: InputBlock) =>
-  async (reply: Message): Promise<SessionState> => {
+  async (reply: InputMessage): Promise<SessionState> => {
     let newSessionState = state;
     const replyContent = reply.type === "audio" ? reply.url : reply.text;
     const attachedFileUrls =
@@ -592,135 +741,6 @@ const setNewAnswerInState =
     } satisfies SessionState;
   };
 
-const getOutgoingEdgeId =
-  (state: Pick<SessionState, "typebotsQueue">) =>
-  (
-    block: Block,
-    reply: string | undefined,
-  ): { edgeId: string | undefined; isOffDefaultPath: boolean } => {
-    const variables = state.typebotsQueue[0].typebot.variables;
-    if (
-      block.type === InputBlockType.CHOICE &&
-      !(
-        block.options?.isMultipleChoice ??
-        defaultChoiceInputOptions.isMultipleChoice
-      ) &&
-      reply
-    ) {
-      const matchedItem = block.items.find(
-        (item) =>
-          parseVariables(variables)(item.content).normalize() ===
-          reply.normalize(),
-      );
-      if (matchedItem?.outgoingEdgeId)
-        return { edgeId: matchedItem.outgoingEdgeId, isOffDefaultPath: true };
-    }
-    if (
-      block.type === InputBlockType.PICTURE_CHOICE &&
-      !(
-        block.options?.isMultipleChoice ??
-        defaultPictureChoiceOptions.isMultipleChoice
-      ) &&
-      reply
-    ) {
-      const matchedItem = block.items.find(
-        (item) =>
-          parseVariables(variables)(item.title).normalize() ===
-          reply.normalize(),
-      );
-      if (matchedItem?.outgoingEdgeId)
-        return { edgeId: matchedItem.outgoingEdgeId, isOffDefaultPath: true };
-    }
-    return { edgeId: block.outgoingEdgeId, isOffDefaultPath: false };
-  };
-
-const parseReply =
-  (state: SessionState) =>
-  async (
-    reply: Message | undefined,
-    block: InputBlock,
-  ): Promise<ParsedReply> => {
-    switch (block.type) {
-      case InputBlockType.EMAIL: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        const formattedEmail = formatEmail(reply.text);
-        if (!formattedEmail) return { status: "fail" };
-        return { status: "success", reply: formattedEmail };
-      }
-      case InputBlockType.PHONE: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        const formattedPhone = formatPhoneNumber(
-          reply.text,
-          block.options?.defaultCountryCode,
-        );
-        if (!formattedPhone) return { status: "fail" };
-        return { status: "success", reply: formattedPhone };
-      }
-      case InputBlockType.URL: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        const isValid = isURL(reply.text, { require_protocol: false });
-        if (!isValid) return { status: "fail" };
-        return { status: "success", reply: reply.text };
-      }
-      case InputBlockType.CHOICE: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        return parseButtonsReply(state)(reply.text, block);
-      }
-      case InputBlockType.NUMBER: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        const isValid = validateNumber(reply.text, {
-          options: block.options,
-          variables: state.typebotsQueue[0].typebot.variables,
-        });
-        if (!isValid) return { status: "fail" };
-        return { status: "success", reply: parseNumber(reply.text) };
-      }
-      case InputBlockType.DATE: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        return parseDateReply(reply.text, block);
-      }
-      case InputBlockType.FILE: {
-        if (!reply)
-          return (block.options?.isRequired ??
-            defaultFileInputOptions.isRequired)
-            ? { status: "fail" }
-            : { status: "skip" };
-        const replyValue = reply.type === "audio" ? reply.url : reply.text;
-        const urls = replyValue.split(", ");
-        const status = urls.some((url) =>
-          isURL(url, { require_tld: env.S3_ENDPOINT !== "localhost" }),
-        )
-          ? "success"
-          : "fail";
-        if (!block.options?.isMultipleAllowed && urls.length > 1)
-          return { status, reply: replyValue.split(",")[0] };
-        return { status, reply: replyValue };
-      }
-      case InputBlockType.PAYMENT: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        if (reply.text === "fail") return { status: "fail" };
-        return { status: "success", reply: reply.text };
-      }
-      case InputBlockType.RATING: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        const isValid = validateRatingReply(reply.text, block);
-        if (!isValid) return { status: "fail" };
-        return { status: "success", reply: reply.text };
-      }
-      case InputBlockType.PICTURE_CHOICE: {
-        if (!reply || reply.type !== "text") return { status: "fail" };
-        return parsePictureChoicesReply(state)(reply.text, block);
-      }
-      case InputBlockType.TEXT: {
-        if (!reply) return { status: "fail" };
-        return {
-          status: "success",
-          reply: reply.type === "audio" ? reply.url : reply.text,
-        };
-      }
-    }
-  };
-
 export const safeJsonParse = (value: string): unknown => {
   try {
     return JSON.parse(value);
@@ -728,3 +748,21 @@ export const safeJsonParse = (value: string): unknown => {
     return value;
   }
 };
+
+const findReplyEvent = (
+  state: SessionState,
+): (ReplyEvent & { outgoingEdgeId: string }) | undefined =>
+  state.typebotsQueue[0].typebot.events?.find(
+    (e) => e.type === EventType.REPLY && e.outgoingEdgeId,
+  ) as (ReplyEvent & { outgoingEdgeId: string }) | undefined;
+
+const findInvalidReplyEvent = (
+  state: SessionState,
+): InvalidReplyEvent | undefined =>
+  state.typebotsQueue[0].typebot.events?.find(
+    (e) => e.type === EventType.INVALID_REPLY,
+  );
+
+const isInputMessage = (
+  message: Message | undefined,
+): message is InputMessage => message?.type !== "command";

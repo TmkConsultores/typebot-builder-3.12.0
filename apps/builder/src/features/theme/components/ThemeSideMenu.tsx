@@ -1,15 +1,4 @@
-import { ChatIcon, CodeIcon, DropletIcon, TableIcon } from "@/components/icons";
-import { useTypebot } from "@/features/editor/providers/TypebotProvider";
-import {
-  Accordion,
-  AccordionButton,
-  AccordionIcon,
-  AccordionItem,
-  AccordionPanel,
-  HStack,
-  Heading,
-  Stack,
-} from "@chakra-ui/react";
+import { Heading, Stack, useColorModeValue } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
 import { defaultSettings } from "@typebot.io/settings/constants";
 import type {
@@ -17,11 +6,16 @@ import type {
   GeneralTheme,
   ThemeTemplate,
 } from "@typebot.io/theme/schemas";
-import React from "react";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
+import { ChatIcon } from "@typebot.io/ui/icons/ChatIcon";
+import { GridViewIcon } from "@typebot.io/ui/icons/GridViewIcon";
+import { RainDropIcon } from "@typebot.io/ui/icons/RainDropIcon";
+import { SourceCodeIcon } from "@typebot.io/ui/icons/SourceCodeIcon";
+import { useTypebot } from "@/features/editor/providers/TypebotProvider";
 import { CustomCssSettings } from "./CustomCssSettings";
-import { ThemeTemplates } from "./ThemeTemplates";
 import { ChatThemeSettings } from "./chat/ChatThemeSettings";
 import { GeneralSettings } from "./general/GeneralSettings";
+import { ThemeTemplates } from "./ThemeTemplates";
 
 export const ThemeSideMenu = () => {
   const { t } = useTranslate();
@@ -67,48 +61,45 @@ export const ThemeSideMenu = () => {
     <Stack
       flex="1"
       maxW="400px"
-      h="full"
-      borderRightWidth={1}
-      pt={10}
-      spacing={10}
+      h={`calc(100% - 2rem)`}
+      borderWidth={1}
+      ml={4}
       overflowY="auto"
       pb="20"
       position="relative"
+      rounded="xl"
+      bg={useColorModeValue("white", "gray.900")}
     >
-      <Heading fontSize="xl" textAlign="center">
-        {t("theme.sideMenu.title")}
-      </Heading>
-      <Accordion allowMultiple>
+      <Accordion.Root>
         {currentUserMode === "write" && (
-          <AccordionItem>
-            <AccordionButton py={6}>
-              <HStack flex="1" pl={2}>
-                <TableIcon />
-                <Heading fontSize="lg">{t("theme.sideMenu.template")}</Heading>
-              </HStack>
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pb={12}>
+          <Accordion.Item className="border-0">
+            <Accordion.Trigger className="py-5">
+              <div className="flex items-center gap-3 pl-2">
+                <GridViewIcon />
+                <Heading fontSize="md">{t("theme.sideMenu.template")}</Heading>
+              </div>
+            </Accordion.Trigger>
+            <Accordion.Panel>
               {typebot && (
                 <ThemeTemplates
                   selectedTemplateId={templateId}
+                  typebotVersion={typebot.version}
                   currentTheme={typebot.theme}
                   workspaceId={typebot.workspaceId}
                   onTemplateSelect={selectTemplate}
                 />
               )}
-            </AccordionPanel>
-          </AccordionItem>
+            </Accordion.Panel>
+          </Accordion.Item>
         )}
-        <AccordionItem>
-          <AccordionButton py={6}>
-            <HStack flex="1" pl={2}>
-              <DropletIcon />
-              <Heading fontSize="lg">{t("theme.sideMenu.global")}</Heading>
-            </HStack>
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel pb={4}>
+        <Accordion.Item className="border-0 border-t-[1px]">
+          <Accordion.Trigger className="py-5">
+            <div className="flex items-center gap-3 pl-2">
+              <RainDropIcon />
+              <Heading fontSize="md">{t("theme.sideMenu.global")}</Heading>
+            </div>
+          </Accordion.Trigger>
+          <Accordion.Panel>
             {typebot && (
               <GeneralSettings
                 key={templateId}
@@ -121,38 +112,36 @@ export const ThemeSideMenu = () => {
                 onBrandingChange={updateBranding}
               />
             )}
-          </AccordionPanel>
-        </AccordionItem>
-        <AccordionItem>
-          <AccordionButton py={6}>
-            <HStack flex="1" pl={2}>
+          </Accordion.Panel>
+        </Accordion.Item>
+        <Accordion.Item className="border-0 border-t-[1px]">
+          <Accordion.Trigger className="py-5">
+            <div className="flex items-center gap-3 pl-2">
               <ChatIcon />
-              <Heading fontSize="lg">{t("theme.sideMenu.chat")}</Heading>
-            </HStack>
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel pb={4}>
+              <Heading fontSize="md">{t("theme.sideMenu.chat")}</Heading>
+            </div>
+          </Accordion.Trigger>
+          <Accordion.Panel>
             {typebot && (
               <ChatThemeSettings
                 key={templateId}
                 workspaceId={typebot.workspaceId}
-                typebotId={typebot.id}
+                typebot={typebot}
                 chatTheme={typebot.theme.chat}
                 generalBackground={typebot.theme.general?.background}
                 onChatThemeChange={updateChatTheme}
               />
             )}
-          </AccordionPanel>
-        </AccordionItem>
-        <AccordionItem>
-          <AccordionButton py={6}>
-            <HStack flex="1" pl={2}>
-              <CodeIcon />
-              <Heading fontSize="lg">{t("theme.sideMenu.customCSS")}</Heading>
-            </HStack>
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel pb={4}>
+          </Accordion.Panel>
+        </Accordion.Item>
+        <Accordion.Item className="border-0 border-t-[1px] last:rounded-b-none">
+          <Accordion.Trigger className="py-5">
+            <div className="flex items-center gap-3 pl-2">
+              <SourceCodeIcon />
+              <Heading fontSize="md">{t("theme.sideMenu.customCSS")}</Heading>
+            </div>
+          </Accordion.Trigger>
+          <Accordion.Panel>
             {typebot && (
               <CustomCssSettings
                 key={templateId}
@@ -160,9 +149,9 @@ export const ThemeSideMenu = () => {
                 onCustomCssChange={updateCustomCss}
               />
             )}
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
     </Stack>
   );
 };

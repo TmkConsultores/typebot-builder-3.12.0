@@ -1,4 +1,3 @@
-import { authenticatedProcedure } from "@/helpers/server/trpc";
 import { TRPCError } from "@trpc/server";
 import prisma from "@typebot.io/prisma";
 import { isReadTypebotForbidden } from "@typebot.io/typebot/helpers/isReadTypebotForbidden";
@@ -10,6 +9,7 @@ import {
 } from "@typebot.io/typebot/schemas/publicTypebot";
 import type { Typebot } from "@typebot.io/typebot/schemas/typebot";
 import { z } from "@typebot.io/zod";
+import { authenticatedProcedure } from "@/helpers/server/trpc";
 
 export const getPublishedTypebot = authenticatedProcedure
   .meta({
@@ -41,9 +41,9 @@ export const getPublishedTypebot = authenticatedProcedure
     z.object({
       publishedTypebot: publicTypebotSchema.nullable(),
       version: z
-        .enum([
-          ...publicTypebotSchemaV5.shape.version._def.values,
-          publicTypebotSchemaV6.shape.version._def.value,
+        .union([
+          publicTypebotSchemaV5.shape.version,
+          publicTypebotSchemaV6.shape.version,
         ])
         .optional()
         .describe(

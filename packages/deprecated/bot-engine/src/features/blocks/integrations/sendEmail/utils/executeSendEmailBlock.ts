@@ -1,9 +1,8 @@
+import type { SendEmailBlock } from "@typebot.io/blocks-integrations/sendEmail/schema";
+import { byId, sendRequest } from "@typebot.io/lib/utils";
 import { parseVariables } from "@/features/variables";
 import type { IntegrationState } from "@/types";
 import { parseLog } from "@/utils/helpers";
-import type { SendEmailBlock } from "@typebot.io/blocks-integrations/sendEmail/schema";
-
-import { byId, sendRequest } from "@typebot.io/lib/utils";
 
 export const executeSendEmailBlock = (
   block: SendEmailBlock,
@@ -21,7 +20,6 @@ export const executeSendEmailBlock = (
     onNewLog({
       status: "info",
       description: "Emails are not sent in preview mode",
-      details: null,
     });
     return block.outgoingEdgeId;
   }

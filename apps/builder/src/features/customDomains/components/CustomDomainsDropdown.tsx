@@ -1,24 +1,19 @@
-import { ChevronLeftIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
-import { useToast } from "@/hooks/useToast";
-import { trpc } from "@/lib/trpc";
-import {
-  Button,
-  IconButton,
-  Menu,
-  MenuButton,
-  type MenuButtonProps,
-  MenuItem,
-  MenuList,
-  Stack,
-  Text,
-  useDisclosure,
-} from "@chakra-ui/react";
+import { Stack, useDisclosure } from "@chakra-ui/react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslate } from "@tolgee/react";
+import { Button } from "@typebot.io/ui/components/Button";
+import { Menu } from "@typebot.io/ui/components/Menu";
+import { Tooltip } from "@typebot.io/ui/components/Tooltip";
+import { ArrowDown01Icon } from "@typebot.io/ui/icons/ArrowDown01Icon";
+import { PlusSignIcon } from "@typebot.io/ui/icons/PlusSignIcon";
+import { TrashIcon } from "@typebot.io/ui/icons/TrashIcon";
 import type React from "react";
 import { useState } from "react";
-import { CreateCustomDomainModal } from "./CreateCustomDomainModal";
+import { useWorkspace } from "@/features/workspace/WorkspaceProvider";
+import { trpc } from "@/lib/queryClient";
+import { CreateCustomDomainDialog } from "./CreateCustomDomainDialog";
 
-type Props = Omit<MenuButtonProps, "type"> & {
+type Props = {
   currentCustomDomain?: string;
   onCustomDomainSelect: (domain: string) => void;
 };
@@ -26,43 +21,34 @@ type Props = Omit<MenuButtonProps, "type"> & {
 export const CustomDomainsDropdown = ({
   currentCustomDomain,
   onCustomDomainSelect,
-  ...props
 }: Props) => {
+  const { t } = useTranslate();
   const [isDeleting, setIsDeleting] = useState("");
   const { isOpen, onOpen, onClose } = useDisclosure();
-  const { workspace } = useWorkspace();
-  const { showToast } = useToast();
-  const { data, refetch } = trpc.customDomains.listCustomDomains.useQuery(
-    {
-      workspaceId: workspace?.id as string,
-    },
-    {
-      enabled: !!workspace?.id,
-      onError: (error) => {
-        showToast({
-          title: "Error while fetching custom domains",
-          description: error.message,
-        });
+  const { workspace, currentUserMode } = useWorkspace();
+  const { data, refetch } = useQuery(
+    trpc.customDomains.listCustomDomains.queryOptions(
+      {
+        workspaceId: workspace?.id as string,
       },
-    },
+      {
+        enabled: !!workspace?.id && currentUserMode !== "guest",
+      },
+    ),
   );
-  const { mutate } = trpc.customDomains.deleteCustomDomain.useMutation({
-    onMutate: ({ name }) => {
-      setIsDeleting(name);
-    },
-    onError: (error) => {
-      showToast({
-        title: "Error while deleting custom domain",
-        description: error.message,
-      });
-    },
-    onSettled: () => {
-      setIsDeleting("");
-    },
-    onSuccess: () => {
-      refetch();
-    },
-  });
+  const { mutate } = useMutation(
+    trpc.customDomains.deleteCustomDomain.mutationOptions({
+      onMutate: ({ name }) => {
+        setIsDeleting(name);
+      },
+      onSettled: () => {
+        setIsDeleting("");
+      },
+      onSuccess: () => {
+        refetch();
+      },
+    }),
+  );
 
   const handleMenuItemClick = (customDomain: string) => () =>
     onCustomDomainSelect(customDomain);
@@ -81,66 +67,62 @@ export const CustomDomainsDropdown = ({
     onCustomDomainSelect(name);
   };
 
+  const isDisabled = currentUserMode !== "write" && !data?.customDomains.length;
+
   return (
-    <Menu isLazy placement="bottom-start">
+    <Menu.Root>
       {workspace?.id && (
-        <CreateCustomDomainModal
+        <CreateCustomDomainDialog
           workspaceId={workspace.id}
           isOpen={isOpen}
           onClose={onClose}
           onNewDomain={handleNewDomain}
         />
       )}
-      <MenuButton
-        as={Button}
-        rightIcon={<ChevronLeftIcon transform={"rotate(-90deg)"} />}
-        colorScheme="gray"
-        justifyContent="space-between"
-        textAlign="left"
-        {...props}
-      >
-        <Text noOfLines={1} overflowY="visible" h="20px">
-          {currentCustomDomain ?? "Add my domain"}
-        </Text>
-      </MenuButton>
-      <MenuList maxW="500px" shadow="lg">
+      <Tooltip.Root disabled={!isDisabled}>
+        <Tooltip.Trigger>
+          <Menu.TriggerButton
+            variant="secondary"
+            className="justify-between"
+            disabled={isDisabled}
+          >
+            {currentCustomDomain ?? t("customDomain.add")}
+            <ArrowDown01Icon />
+          </Menu.TriggerButton>
+        </Tooltip.Trigger>
+        <Tooltip.Popup>
+          Only workspace owners can add custom domains
+        </Tooltip.Popup>
+      </Tooltip.Root>
+      <Menu.Popup>
         <Stack maxH={"35vh"} overflowY="auto" spacing="0">
           {(data?.customDomains ?? []).map((customDomain) => (
-            <Button
-              role="menuitem"
-              minH="40px"
+            <Menu.Item
               key={customDomain.name}
               onClick={handleMenuItemClick(customDomain.name)}
-              fontSize="16px"
-              fontWeight="normal"
-              rounded="none"
-              colorScheme="gray"
-              variant="ghost"
-              justifyContent="space-between"
+              className="justify-between"
             >
               {customDomain.name}
-              <IconButton
-                as="span"
-                icon={<TrashIcon />}
-                aria-label="Remove domain"
-                size="xs"
-                onClick={handleDeleteDomainClick(customDomain.name)}
-                isLoading={isDeleting === customDomain.name}
-              />
-            </Button>
+              {currentUserMode === "write" && (
+                <Button
+                  aria-label={t("customDomain.remove")}
+                  size="icon"
+                  onClick={handleDeleteDomainClick(customDomain.name)}
+                  disabled={isDeleting === customDomain.name}
+                >
+                  <TrashIcon />
+                </Button>
+              )}
+            </Menu.Item>
           ))}
-          <MenuItem
-            maxW="500px"
-            overflow="hidden"
-            whiteSpace="nowrap"
-            textOverflow="ellipsis"
-            icon={<PlusIcon />}
-            onClick={onOpen}
-          >
-            Connect new
-          </MenuItem>
+          {currentUserMode === "write" && (
+            <Menu.Item onClick={onOpen}>
+              <PlusSignIcon />
+              {t("connectNew")}
+            </Menu.Item>
+          )}
         </Stack>
-      </MenuList>
-    </Menu>
+      </Menu.Popup>
+    </Menu.Root>
   );
 };

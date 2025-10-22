@@ -1,16 +1,16 @@
-import { publicProcedure } from "@/helpers/server/trpc";
 import { TRPCError } from "@trpc/server";
 import { InputBlockType } from "@typebot.io/blocks-inputs/constants";
 import type { FileInputBlock } from "@typebot.io/blocks-inputs/file/schema";
 import type { TextInputBlock } from "@typebot.io/blocks-inputs/text/schema";
-import { getSession } from "@typebot.io/bot-engine/queries/getSession";
+import { getSession } from "@typebot.io/chat-session/queries/getSession";
 import { env } from "@typebot.io/env";
-import { getBlockById } from "@typebot.io/groups/helpers";
-import { parseGroups } from "@typebot.io/groups/schemas";
+import { getBlockById } from "@typebot.io/groups/helpers/getBlockById";
+import { parseGroups } from "@typebot.io/groups/helpers/parseGroups";
 import { generatePresignedPostPolicy } from "@typebot.io/lib/s3/generatePresignedPostPolicy";
 import prisma from "@typebot.io/prisma";
 import type { Prisma } from "@typebot.io/prisma/types";
 import { z } from "@typebot.io/zod";
+import { publicProcedure } from "@/helpers/server/trpc";
 
 export const generateUploadUrlV2 = publicProcedure
   .meta({
@@ -45,7 +45,7 @@ export const generateUploadUrlV2 = publicProcedure
 
     const session = await getSession(sessionId);
 
-    if (!session)
+    if (!session?.state)
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: "Can't find session",

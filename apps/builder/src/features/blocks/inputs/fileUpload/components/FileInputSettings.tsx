@@ -1,25 +1,20 @@
-import { DropdownList } from "@/components/DropdownList";
-import { TextInput } from "@/components/inputs";
-import { CodeEditor } from "@/components/inputs/CodeEditor";
-import { SwitchWithLabel } from "@/components/inputs/SwitchWithLabel";
-import { VariableSearchInput } from "@/components/inputs/VariableSearchInput";
-import {
-  Accordion,
-  AccordionButton,
-  AccordionIcon,
-  AccordionItem,
-  AccordionPanel,
-  FormLabel,
-  Stack,
-} from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
 import {
   defaultFileInputOptions,
   fileVisibilityOptions,
 } from "@typebot.io/blocks-inputs/file/constants";
 import type { FileInputBlock } from "@typebot.io/blocks-inputs/file/schema";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
+import { Field } from "@typebot.io/ui/components/Field";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { Switch } from "@typebot.io/ui/components/Switch";
 import type { Variable } from "@typebot.io/variables/schemas";
-import React from "react";
+import { BasicSelect } from "@/components/inputs/BasicSelect";
+import { CodeEditor } from "@/components/inputs/CodeEditor";
+import { DebouncedTextInput } from "@/components/inputs/DebouncedTextInput";
+import { VariablesCombobox } from "@/components/inputs/VariablesCombobox";
+import { TagsInput } from "@/components/TagsInput";
 
 type Props = {
   options: FileInputBlock["options"];
@@ -28,6 +23,21 @@ type Props = {
 
 export const FileInputSettings = ({ options, onOptionsChange }: Props) => {
   const { t } = useTranslate();
+
+  const updateAllowedFileTypes = (allowedFileTypes: string[]) =>
+    onOptionsChange({
+      ...options,
+      allowedFileTypes: {
+        ...options?.allowedFileTypes,
+        types: allowedFileTypes,
+      },
+    });
+
+  const updateAllowedFileTypesIsEnabled = (isEnabled: boolean) =>
+    onOptionsChange({
+      ...options,
+      allowedFileTypes: { ...options?.allowedFileTypes, isEnabled },
+    });
 
   const handleButtonLabelChange = (button: string) =>
     onOptionsChange({ ...options, labels: { ...options?.labels, button } });
@@ -54,7 +64,7 @@ export const FileInputSettings = ({ options, onOptionsChange }: Props) => {
     onOptionsChange({ ...options, labels: { ...options?.labels, skip } });
 
   const updateVisibility = (
-    visibility: (typeof fileVisibilityOptions)[number],
+    visibility: (typeof fileVisibilityOptions)[number] | undefined,
   ) => onOptionsChange({ ...options, visibility });
 
   const updateSingleFileSuccessLabel = (single: string) =>
@@ -77,112 +87,167 @@ export const FileInputSettings = ({ options, onOptionsChange }: Props) => {
 
   return (
     <Stack spacing={4}>
-      <SwitchWithLabel
-        label={t("blocks.inputs.file.settings.required.label")}
-        initialValue={options?.isRequired ?? defaultFileInputOptions.isRequired}
-        onCheckChange={handleRequiredChange}
-      />
-      <SwitchWithLabel
-        label={t("blocks.inputs.file.settings.allowMultiple.label")}
-        initialValue={
-          options?.isMultipleAllowed ??
-          defaultFileInputOptions.isMultipleAllowed
-        }
-        onCheckChange={handleMultipleFilesChange}
-      />
-      <Stack>
-        <FormLabel mb="0">
-          {t("blocks.inputs.settings.placeholder.label")}
-        </FormLabel>
-        <CodeEditor
-          lang="html"
-          onChange={handlePlaceholderLabelChange}
-          defaultValue={
-            options?.labels?.placeholder ??
-            defaultFileInputOptions.labels.placeholder
-          }
-          height={"100px"}
-          withVariableButton={false}
+      <Field.Root className="flex-row items-center">
+        <Switch
+          checked={options?.isRequired ?? defaultFileInputOptions.isRequired}
+          onCheckedChange={handleRequiredChange}
         />
-      </Stack>
-      <Accordion allowToggle>
-        <AccordionItem>
-          <AccordionButton justifyContent="space-between">
-            Labels
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel as={Stack} spacing={4}>
-            <TextInput
-              label={t("blocks.inputs.settings.button.label")}
-              defaultValue={
-                options?.labels?.button ?? defaultFileInputOptions.labels.button
-              }
-              onChange={handleButtonLabelChange}
-              withVariableButton={false}
-            />
-            {options?.isMultipleAllowed && (
-              <TextInput
-                label={t("blocks.inputs.file.settings.clear.label")}
-                defaultValue={
-                  options?.labels?.clear ?? defaultFileInputOptions.labels.clear
-                }
-                onChange={updateClearButtonLabel}
-                withVariableButton={false}
-              />
+        <Field.Label>
+          {t("blocks.inputs.file.settings.required.label")}
+        </Field.Label>
+      </Field.Root>
+      <Field.Container>
+        <Field.Root className="flex-row items-center">
+          <Switch
+            checked={options?.allowedFileTypes?.isEnabled}
+            onCheckedChange={updateAllowedFileTypesIsEnabled}
+          />
+          <Field.Label className="font-medium">
+            {t("blocks.inputs.file.settings.allowedFileTypes.label")}
+          </Field.Label>
+        </Field.Root>
+        {options?.allowedFileTypes?.isEnabled && (
+          <TagsInput
+            items={options?.allowedFileTypes?.types}
+            onValueChange={updateAllowedFileTypes}
+            placeholder={t(
+              "blocks.inputs.file.settings.allowedFileTypes.placeholder",
             )}
-            {!(options?.isRequired ?? defaultFileInputOptions.isRequired) && (
-              <TextInput
-                label={t("blocks.inputs.file.settings.skip.label")}
-                defaultValue={
-                  options?.labels?.skip ?? defaultFileInputOptions.labels.skip
-                }
-                onChange={updateSkipButtonLabel}
-                withVariableButton={false}
-              />
-            )}
-            <TextInput
-              label="Single file success"
-              defaultValue={
-                options?.labels?.success?.single ??
-                defaultFileInputOptions.labels.success.single
-              }
-              onChange={updateSingleFileSuccessLabel}
-              withVariableButton={false}
-            />
-            {options?.isMultipleAllowed && (
-              <TextInput
-                label="Multi files success"
-                moreInfoTooltip="Include {total} to show the total number of files uploaded"
-                defaultValue={
-                  options?.labels?.success?.multiple ??
-                  defaultFileInputOptions.labels.success.multiple
-                }
-                onChange={updateMultipleFilesSuccessLabel}
-                withVariableButton={false}
-              />
-            )}
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
-
-      <DropdownList
-        label="Visibility:"
-        moreInfoTooltip='This setting determines who can see the uploaded files. "Public" means that anyone who has the link can see the files. "Private" means that only a members of this workspace can see the files.'
-        currentItem={options?.visibility ?? defaultFileInputOptions.visibility}
-        onItemSelect={updateVisibility}
-        items={fileVisibilityOptions}
-      />
-      <Stack>
-        <FormLabel mb="0" htmlFor="variable">
+          />
+        )}
+      </Field.Container>
+      <Field.Root className="flex-row items-center">
+        <Switch
+          checked={
+            options?.isMultipleAllowed ??
+            defaultFileInputOptions.isMultipleAllowed
+          }
+          onCheckedChange={handleMultipleFilesChange}
+        />
+        <Field.Label>
+          {t("blocks.inputs.file.settings.allowMultiple.label")}
+        </Field.Label>
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>
           {options?.isMultipleAllowed
             ? t("blocks.inputs.file.settings.saveMultipleUpload.label")
             : t("blocks.inputs.file.settings.saveSingleUpload.label")}
-        </FormLabel>
-        <VariableSearchInput
+        </Field.Label>
+        <VariablesCombobox
           initialVariableId={options?.variableId}
           onSelectVariable={handleVariableChange}
         />
-      </Stack>
+      </Field.Root>
+
+      <Field.Root>
+        <Field.Label>
+          Visibility:
+          <MoreInfoTooltip>
+            This setting determines who can see the uploaded files. "Public"
+            means that anyone who has the link can see the files. "Private"
+            means that only a member of this workspace can see the files. Check
+            the docs for more information.
+          </MoreInfoTooltip>
+        </Field.Label>
+        <BasicSelect
+          value={options?.visibility}
+          defaultValue={defaultFileInputOptions.visibility}
+          onChange={updateVisibility}
+          items={fileVisibilityOptions}
+        />
+      </Field.Root>
+
+      <Accordion.Root>
+        <Accordion.Item>
+          <Accordion.Trigger>
+            {t("blocks.inputs.file.settings.labels")}
+          </Accordion.Trigger>
+          <Accordion.Panel>
+            <Field.Root>
+              <Field.Label>
+                {t("blocks.inputs.settings.placeholder.label")}
+              </Field.Label>
+              <CodeEditor
+                lang="html"
+                onChange={handlePlaceholderLabelChange}
+                defaultValue={
+                  options?.labels?.placeholder ??
+                  defaultFileInputOptions.labels.placeholder
+                }
+                withVariableButton={false}
+              />
+            </Field.Root>
+            <Field.Root>
+              <Field.Label>
+                {t("blocks.inputs.settings.button.label")}
+              </Field.Label>
+              <DebouncedTextInput
+                defaultValue={
+                  options?.labels?.button ??
+                  defaultFileInputOptions.labels.button
+                }
+                onValueChange={handleButtonLabelChange}
+              />
+            </Field.Root>
+            {options?.isMultipleAllowed && (
+              <Field.Root>
+                <Field.Label>
+                  {t("blocks.inputs.file.settings.clear.label")}
+                </Field.Label>
+                <DebouncedTextInput
+                  defaultValue={
+                    options?.labels?.clear ??
+                    defaultFileInputOptions.labels.clear
+                  }
+                  onValueChange={updateClearButtonLabel}
+                />
+              </Field.Root>
+            )}
+            {!(options?.isRequired ?? defaultFileInputOptions.isRequired) && (
+              <Field.Root>
+                <Field.Label>
+                  {t("blocks.inputs.file.settings.skip.label")}
+                </Field.Label>
+                <DebouncedTextInput
+                  defaultValue={
+                    options?.labels?.skip ?? defaultFileInputOptions.labels.skip
+                  }
+                  onValueChange={updateSkipButtonLabel}
+                />
+              </Field.Root>
+            )}
+            <Field.Root>
+              <Field.Label>Single file success</Field.Label>
+              <DebouncedTextInput
+                defaultValue={
+                  options?.labels?.success?.single ??
+                  defaultFileInputOptions.labels.success.single
+                }
+                onValueChange={updateSingleFileSuccessLabel}
+              />
+            </Field.Root>
+            {options?.isMultipleAllowed && (
+              <Field.Root>
+                <Field.Label>
+                  Multi files success
+                  <MoreInfoTooltip>
+                    Include {"{total}"} to show the total number of files
+                    uploaded
+                  </MoreInfoTooltip>
+                </Field.Label>
+                <DebouncedTextInput
+                  defaultValue={
+                    options?.labels?.success?.multiple ??
+                    defaultFileInputOptions.labels.success.multiple
+                  }
+                  onValueChange={updateMultipleFilesSuccessLabel}
+                />
+              </Field.Root>
+            )}
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
     </Stack>
   );
 };

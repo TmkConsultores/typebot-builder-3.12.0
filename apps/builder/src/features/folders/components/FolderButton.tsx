@@ -1,29 +1,26 @@
-import { ConfirmModal } from "@/components/ConfirmModal";
-import { FolderIcon, MoreVerticalIcon } from "@/components/icons";
-import { useToast } from "@/hooks/useToast";
-import { trpc } from "@/lib/trpc";
 import {
-  Button,
-  Editable,
-  EditableInput,
-  EditablePreview,
-  IconButton,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuList,
   SkeletonCircle,
   SkeletonText,
+  Stack,
   Text,
   VStack,
-  WrapItem,
-  useColorModeValue,
-  useDisclosure,
 } from "@chakra-ui/react";
+import { useMutation } from "@tanstack/react-query";
 import { T, useTranslate } from "@tolgee/react";
 import type { Prisma } from "@typebot.io/prisma/types";
+import { Alert } from "@typebot.io/ui/components/Alert";
+import { Button, buttonVariants } from "@typebot.io/ui/components/Button";
+import { Menu } from "@typebot.io/ui/components/Menu";
+import { useOpenControls } from "@typebot.io/ui/hooks/useOpenControls";
+import { Folder01SolidIcon } from "@typebot.io/ui/icons/Folder01SolidIcon";
+import { MoreVerticalIcon } from "@typebot.io/ui/icons/MoreVerticalIcon";
+import { TriangleAlertIcon } from "@typebot.io/ui/icons/TriangleAlertIcon";
+import { cn } from "@typebot.io/ui/lib/cn";
 import { useRouter } from "next/router";
-import React, { memo, useMemo } from "react";
+import { memo, useMemo } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { SingleLineEditable } from "@/components/SingleLineEditable";
+import { trpc } from "@/lib/queryClient";
 import { useTypebotDnd } from "../TypebotDndProvider";
 
 type Props = {
@@ -47,22 +44,18 @@ const FolderButton = ({
     () => draggedTypebot && mouseOverFolderId === folder.id,
     [draggedTypebot, folder.id, mouseOverFolderId],
   );
-  const { isOpen, onOpen, onClose } = useDisclosure();
-  const { showToast } = useToast();
+  const deleteDialogControls = useOpenControls();
+  const { mutate: deleteFolder } = useMutation(
+    trpc.folders.deleteFolder.mutationOptions({
+      onSuccess: onFolderDeleted,
+    }),
+  );
 
-  const { mutate: deleteFolder } = trpc.folders.deleteFolder.useMutation({
-    onError: (error) => {
-      showToast({ description: error.message });
-    },
-    onSuccess: onFolderDeleted,
-  });
-
-  const { mutate: updateFolder } = trpc.folders.updateFolder.useMutation({
-    onError: (error) => {
-      showToast({ description: error.message });
-    },
-    onSuccess: onFolderRenamed,
-  });
+  const { mutate: updateFolder } = useMutation(
+    trpc.folders.updateFolder.mutationOptions({
+      onSuccess: onFolderRenamed,
+    }),
+  );
 
   const onRenameSubmit = async (newName: string) => {
     if (newName === "" || newName === folder.name) return;
@@ -82,75 +75,75 @@ const FolderButton = ({
   const handleMouseEnter = () => setMouseOverFolderId(folder.id);
   const handleMouseLeave = () => setMouseOverFolderId(undefined);
   return (
-    <Button
-      as={WrapItem}
-      style={{ width: "225px", height: "270px" }}
-      paddingX={6}
-      whiteSpace={"normal"}
-      pos="relative"
-      cursor="pointer"
-      variant="outline"
-      colorScheme={isTypebotOver || draggedTypebot ? "blue" : "gray"}
-      borderWidth={isTypebotOver ? "2px" : "1px"}
-      transition={"border-width 0.1s ease"}
-      justifyContent="center"
-      onClick={handleClick}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-    >
-      <Menu>
-        <MenuButton
-          as={IconButton}
-          icon={<MoreVerticalIcon />}
-          aria-label={`Show ${folder.name} menu`}
-          onClick={(e) => e.stopPropagation()}
-          colorScheme="gray"
-          variant="outline"
-          size="sm"
-          pos="absolute"
-          top="5"
-          right="5"
-        />
-        <MenuList>
-          <MenuItem
-            color="red"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen();
-            }}
+    <>
+      <div
+        role="button"
+        className={cn(
+          buttonVariants({
+            variant: "outline-secondary",
+            iconStyle: "none",
+            size: "lg",
+          }),
+          "w-[225px] h-[270px] relative px-6 whitespace-normal transition-all duration-100 justify-center bg-gray-1",
+          isTypebotOver && "border-2 border-orange-8",
+        )}
+        onClick={handleClick}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
+        <Menu.Root>
+          <Menu.TriggerButton
+            aria-label={`Show ${folder.name} menu`}
+            onClick={(e) => e.stopPropagation()}
+            variant="outline-secondary"
+            size="icon"
+            className="absolute top-5 right-5 size-8"
           >
-            {t("delete")}
-          </MenuItem>
-        </MenuList>
-      </Menu>
-      <VStack spacing="4">
-        <FolderIcon
-          fontSize={50}
-          color={useColorModeValue("blue.500", "blue.400")}
-        />
-        <Editable
-          defaultValue={folder.name === "" ? "New folder" : folder.name}
-          fontSize="18"
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={onRenameSubmit}
-          startWithEditView={index === 0 && folder.name === ""}
-        >
-          <EditablePreview
-            _hover={{
-              bg: useColorModeValue("gray.100", "gray.700"),
+            <MoreVerticalIcon />
+          </Menu.TriggerButton>
+          <Menu.Popup align="end">
+            <Menu.Item
+              className="text-red-10"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteDialogControls.onOpen();
+              }}
+            >
+              {t("delete")}
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
+        <VStack spacing="4">
+          <Folder01SolidIcon className="size-10 text-blue-10" />
+          <SingleLineEditable
+            className="text-lg"
+            defaultValue={folder.name === "" ? "New folder" : folder.name}
+            onValueCommit={onRenameSubmit}
+            defaultEdit={index === 0 && folder.name === ""}
+            onClick={(e) => e.stopPropagation()}
+            input={{
+              className: "text-center",
             }}
-            px="2"
-            textAlign="center"
+            preview={{
+              className: "cursor-text",
+            }}
           />
-          <EditableInput textAlign="center" />
-        </Editable>
-      </VStack>
-
-      <ConfirmModal
-        isOpen={isOpen}
-        onClose={onClose}
-        confirmButtonLabel={"Delete"}
-        message={
+        </VStack>
+      </div>
+      <ConfirmDialog
+        confirmButtonLabel={t("delete")}
+        title={`${t("delete")} ${folder.name}?`}
+        onConfirm={() =>
+          deleteFolder({
+            workspaceId: folder.workspaceId,
+            folderId: folder.id,
+          })
+        }
+        actionType="destructive"
+        isOpen={deleteDialogControls.isOpen}
+        onClose={deleteDialogControls.onClose}
+      >
+        <Stack spacing="4">
           <Text>
             <T
               keyName="folders.folderButton.deleteConfirmationMessage"
@@ -159,33 +152,28 @@ const FolderButton = ({
               }}
             />
           </Text>
-        }
-        title={`Delete ${folder.name}?`}
-        onConfirm={() =>
-          deleteFolder({
-            workspaceId: folder.workspaceId,
-            folderId: folder.id,
-          })
-        }
-        confirmButtonColor="red"
-      />
-    </Button>
+          <Alert.Root variant="warning">
+            <TriangleAlertIcon />
+            <Alert.Description>
+              {t("folders.folderButton.deleteConfirmationMessageWarning")}
+            </Alert.Description>
+          </Alert.Root>
+        </Stack>
+      </ConfirmDialog>
+    </>
   );
 };
 
 export const ButtonSkeleton = () => (
   <Button
-    as={VStack}
-    style={{ width: "225px", height: "270px" }}
-    paddingX={6}
-    whiteSpace={"normal"}
-    pos="relative"
-    cursor="pointer"
-    variant="outline"
+    className="w-[225px] h-[270px] relative px-6 whitespace-normal"
+    variant="outline-secondary"
   >
-    <VStack spacing="6" w="full">
-      <SkeletonCircle boxSize="45px" />
-      <SkeletonText noOfLines={2} w="full" />
+    <VStack>
+      <VStack spacing="6" w="full">
+        <SkeletonCircle boxSize="45px" />
+        <SkeletonText noOfLines={2} w="full" />
+      </VStack>
     </VStack>
   </Button>
 );

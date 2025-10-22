@@ -1,11 +1,15 @@
-import { SwitchWithRelatedSettings } from "@/components/SwitchWithRelatedSettings";
-import { NumberInput } from "@/components/inputs";
-import { SwitchWithLabel } from "@/components/inputs/SwitchWithLabel";
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
+import { useTranslate } from "@tolgee/react";
 import { isDefined } from "@typebot.io/lib/utils";
-import { defaultSettings } from "@typebot.io/settings/constants";
+import {
+  defaultSettings,
+  maxTypingEmulationMaxDelay,
+} from "@typebot.io/settings/constants";
 import type { Settings } from "@typebot.io/settings/schemas";
-import React from "react";
+import { Field } from "@typebot.io/ui/components/Field";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { Switch } from "@typebot.io/ui/components/Switch";
+import { BasicNumberInput } from "@/components/inputs/BasicNumberInput";
 
 type Props = {
   typingEmulation: Settings["typingEmulation"];
@@ -13,6 +17,7 @@ type Props = {
 };
 
 export const TypingEmulationForm = ({ typingEmulation, onUpdate }: Props) => {
+  const { t } = useTranslate();
   const updateIsEnabled = (enabled: boolean) =>
     onUpdate({
       ...typingEmulation,
@@ -41,70 +46,96 @@ export const TypingEmulationForm = ({ typingEmulation, onUpdate }: Props) => {
 
   return (
     <Stack spacing={6}>
-      <SwitchWithRelatedSettings
-        label={"Typing emulation"}
-        initialValue={
-          typingEmulation?.enabled ?? defaultSettings.typingEmulation.enabled
-        }
-        onCheckChange={updateIsEnabled}
-      >
-        <NumberInput
-          label="Words per minutes:"
-          data-testid="speed"
-          defaultValue={
-            typingEmulation?.speed ?? defaultSettings.typingEmulation.speed
-          }
-          onValueChange={updateSpeed}
-          withVariableButton={false}
-          maxW="100px"
-          step={30}
-          direction="row"
-        />
-        <HStack>
-          <NumberInput
-            label="Max delay:"
-            data-testid="max-delay"
-            defaultValue={
-              typingEmulation?.maxDelay ??
-              defaultSettings.typingEmulation.maxDelay
+      <Field.Container>
+        <Field.Root className="flex-row items-center">
+          <Switch
+            checked={
+              typingEmulation?.enabled ??
+              defaultSettings.typingEmulation.enabled
             }
-            onValueChange={updateMaxDelay}
-            withVariableButton={false}
-            maxW="100px"
-            step={0.1}
-            direction="row"
-            size="sm"
+            onCheckedChange={updateIsEnabled}
           />
-          <Text>seconds</Text>
-        </HStack>
+          <Field.Label>{t("settings.sideMenu.typing.emulation")}</Field.Label>
+        </Field.Root>
+        {typingEmulation?.enabled ??
+          (defaultSettings.typingEmulation.enabled && (
+            <>
+              <Field.Root className="flex-row">
+                <Field.Label>
+                  {t("settings.sideMenu.typing.emulation.speed.label")}
+                </Field.Label>
+                <BasicNumberInput
+                  defaultValue={
+                    typingEmulation?.speed ??
+                    defaultSettings.typingEmulation.speed
+                  }
+                  onValueChange={updateSpeed}
+                  withVariableButton={false}
+                  className="max-w-40"
+                  step={30}
+                />
+              </Field.Root>
 
-        <SwitchWithLabel
-          label={"Disable on first message"}
-          moreInfoContent="When checked, typing emulation will be disabled for the first message sent by the bot."
-          onCheckChange={updateIsDisabledOnFirstMessage}
-          initialValue={
-            typingEmulation?.isDisabledOnFirstMessage ??
-            defaultSettings.typingEmulation.isDisabledOnFirstMessage
-          }
-        />
-      </SwitchWithRelatedSettings>
-      <HStack>
-        <NumberInput
-          label="Delay between messages:"
-          defaultValue={
-            typingEmulation?.delayBetweenBubbles ??
-            defaultSettings.typingEmulation.delayBetweenBubbles
-          }
-          withVariableButton={false}
-          onValueChange={updateDelayBetweenBubbles}
-          direction="row"
-          maxW={"100px"}
-          min={0}
-          max={5}
-          size="sm"
-        />
-        <Text>seconds</Text>
-      </HStack>
+              <Field.Root className="flex-row inline-flex items-center">
+                <Field.Label>
+                  {t("settings.sideMenu.typing.emulation.maxDelay.label")}
+                </Field.Label>
+                <BasicNumberInput
+                  defaultValue={
+                    typingEmulation?.maxDelay ??
+                    defaultSettings.typingEmulation.maxDelay
+                  }
+                  className="max-w-40"
+                  onValueChange={updateMaxDelay}
+                  withVariableButton={false}
+                  min={0}
+                  max={maxTypingEmulationMaxDelay}
+                  step={0.1}
+                />
+                {t("seconds")}
+              </Field.Root>
+
+              <Field.Root className="flex-row items-center">
+                <Switch
+                  checked={
+                    typingEmulation?.isDisabledOnFirstMessage ??
+                    defaultSettings.typingEmulation.isDisabledOnFirstMessage
+                  }
+                  onCheckedChange={updateIsDisabledOnFirstMessage}
+                />
+                <Field.Label>
+                  {t(
+                    "settings.sideMenu.typing.emulation.disabledOnFirstMessage.label",
+                  )}{" "}
+                  <MoreInfoTooltip>
+                    {t(
+                      "settings.sideMenu.typing.emulation.disabledOnFirstMessage.tooltip",
+                    )}
+                  </MoreInfoTooltip>
+                </Field.Label>
+              </Field.Root>
+            </>
+          ))}
+      </Field.Container>
+      <Field.Root>
+        <Field.Label>
+          {t("settings.sideMenu.typing.emulation.delayBetweenBubbles")}
+        </Field.Label>
+        <div className="inline-flex items-center gap-1">
+          <BasicNumberInput
+            defaultValue={
+              typingEmulation?.delayBetweenBubbles ??
+              defaultSettings.typingEmulation.delayBetweenBubbles
+            }
+            className="max-w-40"
+            withVariableButton={false}
+            onValueChange={updateDelayBetweenBubbles}
+            min={0}
+            max={5}
+          />
+          <span>{t("seconds")}</span>
+        </div>
+      </Field.Root>
     </Stack>
   );
 };

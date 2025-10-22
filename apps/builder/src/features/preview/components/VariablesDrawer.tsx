@@ -1,25 +1,8 @@
 import {
-  CheckIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@/components/icons";
-import { SwitchWithLabel } from "@/components/inputs/SwitchWithLabel";
-import {
-  CloseButton,
-  Editable,
-  EditableInput,
-  EditablePreview,
   Fade,
   Flex,
-  HStack,
   Heading,
-  IconButton,
-  Input,
-  Popover,
-  PopoverBody,
-  PopoverContent,
-  PopoverTrigger,
+  HStack,
   SlideFade,
   Stack,
   useColorModeValue,
@@ -31,9 +14,22 @@ import { LogicBlockType } from "@typebot.io/blocks-logic/constants";
 import { sessionOnlySetVariableOptions } from "@typebot.io/blocks-logic/setVariable/constants";
 import type { SetVariableBlock } from "@typebot.io/blocks-logic/setVariable/schema";
 import { isNotEmpty } from "@typebot.io/lib/utils";
+import { Button } from "@typebot.io/ui/components/Button";
+import { Field } from "@typebot.io/ui/components/Field";
+import { Input } from "@typebot.io/ui/components/Input";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { Popover } from "@typebot.io/ui/components/Popover";
+import { Switch } from "@typebot.io/ui/components/Switch";
+import { useOpenControls } from "@typebot.io/ui/hooks/useOpenControls";
+import { Cancel01Icon } from "@typebot.io/ui/icons/Cancel01Icon";
+import { MoreHorizontalIcon } from "@typebot.io/ui/icons/MoreHorizontalIcon";
+import { PlusSignIcon } from "@typebot.io/ui/icons/PlusSignIcon";
+import { TrashIcon } from "@typebot.io/ui/icons/TrashIcon";
 import type { Variable } from "@typebot.io/variables/schemas";
 import { useDrag } from "@use-gesture/react";
 import { type FormEvent, useState } from "react";
+import { SingleLineEditable } from "@/components/SingleLineEditable";
+import { toast } from "@/lib/toast";
 import { headerHeight } from "../../editor/constants";
 import { useTypebot } from "../../editor/providers/TypebotProvider";
 import { ResizeHandle } from "./ResizeHandle";
@@ -41,6 +37,7 @@ import { ResizeHandle } from "./ResizeHandle";
 type Props = {
   onClose: () => void;
 };
+
 export const VariablesDrawer = ({ onClose }: Props) => {
   const { typebot, createVariable, updateVariable, deleteVariable } =
     useTypebot();
@@ -52,7 +49,6 @@ export const VariablesDrawer = ({ onClose }: Props) => {
       ? v.name.toLowerCase().includes(searchValue.toLowerCase())
       : true,
   );
-  const [isVariableCreated, setIsVariableCreated] = useState(false);
 
   const useResizeHandleDrag = useDrag(
     (state) => {
@@ -65,8 +61,7 @@ export const VariablesDrawer = ({ onClose }: Props) => {
 
   const handleCreateSubmit = (e: FormEvent) => {
     e.preventDefault();
-    setIsVariableCreated(true);
-    setTimeout(() => setIsVariableCreated(false), 500);
+    toast({ description: "Variable created", type: "success" });
     setSearchValue("");
     createVariable({
       id: createId(),
@@ -89,14 +84,13 @@ export const VariablesDrawer = ({ onClose }: Props) => {
       right="0"
       top={`0`}
       h={`100%`}
-      bgColor={useColorModeValue("white", "gray.900")}
+      bgColor={useColorModeValue("white", "gray.950")}
       borderLeftWidth={"1px"}
-      shadow="lg"
+      shadow="md"
       borderLeftRadius={"lg"}
       onMouseOver={() => setIsResizeHandleVisible(true)}
       onMouseLeave={() => setIsResizeHandleVisible(false)}
       p="6"
-      zIndex={10}
       style={{ width: `${width}px` }}
     >
       <Fade in={isResizeHandleVisible}>
@@ -109,33 +103,34 @@ export const VariablesDrawer = ({ onClose }: Props) => {
       </Fade>
 
       <Stack w="full" spacing="4">
-        <CloseButton pos="absolute" right="1rem" top="1rem" onClick={onClose} />
+        <Button
+          className="absolute right-2 top-2"
+          onClick={onClose}
+          variant="secondary"
+          size="icon"
+        >
+          <Cancel01Icon />
+        </Button>
         <Heading fontSize="md">Variables</Heading>
         <HStack as="form" onSubmit={handleCreateSubmit}>
           <Input
-            width="full"
             placeholder="Search or create..."
             value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
+            onValueChange={setSearchValue}
           />
           <SlideFade
             in={
-              isVariableCreated ||
-              (filteredVariables &&
-                !filteredVariables.some((v) => v.name === searchValue))
+              filteredVariables &&
+              searchValue.length > 0 &&
+              !filteredVariables.some((v) => v.name === searchValue)
             }
             unmountOnExit
             offsetY={0}
             offsetX={10}
           >
-            <IconButton
-              isDisabled={isVariableCreated}
-              icon={isVariableCreated ? <CheckIcon /> : <PlusIcon />}
-              aria-label="Create"
-              type="submit"
-              colorScheme={isVariableCreated ? "green" : "blue"}
-              flexShrink={0}
-            />
+            <Button aria-label="Create" type="submit" size="icon">
+              <PlusSignIcon />
+            </Button>
           </SlideFade>
         </HStack>
 
@@ -166,6 +161,7 @@ const VariableItem = ({
   onDelete: () => void;
   setVariableAndInputBlocks: (InputBlock | SetVariableBlock)[];
 }) => {
+  const settingsPopoverControls = useOpenControls();
   const isSessionOnly = setVariableAndInputBlocks.some(
     (b) =>
       b.type === LogicBlockType.SET_VARIABLE &&
@@ -180,56 +176,54 @@ const VariableItem = ({
   );
 
   return (
-    <HStack justifyContent="space-between">
-      <Editable
+    <HStack justifyContent="space-between" pl={1}>
+      <SingleLineEditable
         defaultValue={variable.name}
-        onSubmit={(name) => onChange({ name })}
-        minWidth={0}
-      >
-        <EditablePreview
-          px="2"
-          noOfLines={1}
-          cursor="text"
-          _hover={{
-            bg: useColorModeValue("gray.100", "gray.700"),
-          }}
-        />
-        <EditableInput ml="1" pl="1" />
-      </Editable>
+        onValueCommit={(name) => onChange({ name })}
+      />
 
       <HStack>
         {!isSessionOnly && !isLinkedToAnswer && (
-          <Popover>
-            <PopoverTrigger>
-              <IconButton
-                icon={<MoreHorizontalIcon />}
-                aria-label={"Settings"}
-                size="sm"
-              />
-            </PopoverTrigger>
-            <PopoverContent>
-              <PopoverBody>
-                <SwitchWithLabel
-                  label="Save in results?"
-                  moreInfoContent="Check this option if you want to save the variable value in the typebot Results table."
-                  initialValue={!variable.isSessionVariable}
-                  onCheckChange={() =>
+          <Popover.Root {...settingsPopoverControls}>
+            <Popover.TriggerButton
+              aria-label={"Settings"}
+              size="icon"
+              variant="secondary"
+              className="size-7"
+            >
+              <MoreHorizontalIcon />
+            </Popover.TriggerButton>
+            <Popover.Popup>
+              <Field.Root className="flex-row items-center">
+                <Switch
+                  checked={!variable.isSessionVariable}
+                  onCheckedChange={() =>
                     onChange({
                       ...variable,
                       isSessionVariable: !variable.isSessionVariable,
                     })
                   }
                 />
-              </PopoverBody>
-            </PopoverContent>
-          </Popover>
+                <Field.Label>
+                  Save in results{" "}
+                  <MoreInfoTooltip>
+                    Check this option if you want to save the variable value in
+                    the typebot Results table.
+                  </MoreInfoTooltip>
+                </Field.Label>
+              </Field.Root>
+            </Popover.Popup>
+          </Popover.Root>
         )}
-        <IconButton
-          icon={<TrashIcon />}
-          onClick={onDelete}
+        <Button
           aria-label="Delete"
-          size="sm"
-        />
+          size="icon"
+          variant="secondary"
+          onClick={onDelete}
+          className="size-7"
+        >
+          <TrashIcon />
+        </Button>
       </HStack>
     </HStack>
   );

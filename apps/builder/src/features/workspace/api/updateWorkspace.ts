@@ -1,8 +1,8 @@
-import { authenticatedProcedure } from "@/helpers/server/trpc";
 import { TRPCError } from "@trpc/server";
 import prisma from "@typebot.io/prisma";
 import { workspaceSchema } from "@typebot.io/workspaces/schemas";
 import { z } from "@typebot.io/zod";
+import { authenticatedProcedure } from "@/helpers/server/trpc";
 import { isAdminWriteWorkspaceForbidden } from "../helpers/isAdminWriteWorkspaceForbidden";
 
 export const updateWorkspace = authenticatedProcedure
@@ -31,10 +31,13 @@ export const updateWorkspace = authenticatedProcedure
       workspace: workspaceSchema.pick({ name: true, icon: true }),
     }),
   )
-  .mutation(async ({ input: { workspaceId, ...updates }, ctx: { user } }) => {
+  .mutation(async ({ input: { workspaceId, icon, name }, ctx: { user } }) => {
     await prisma.workspace.updateMany({
       where: { members: { some: { userId: user.id } }, id: workspaceId },
-      data: updates,
+      data: {
+        name,
+        icon,
+      },
     });
 
     const workspace = await prisma.workspace.findFirst({

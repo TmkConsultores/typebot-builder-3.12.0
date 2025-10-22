@@ -1,10 +1,11 @@
-import { MoreInfoTooltip } from "@/components/MoreInfoTooltip";
-import { TagsInput } from "@/components/TagsInput";
-import { FormControl, FormLabel, Stack } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
+import { useTranslate } from "@tolgee/react";
 import { env } from "@typebot.io/env";
 import { isDefined } from "@typebot.io/lib/utils";
 import type { Settings } from "@typebot.io/settings/schemas";
-import React from "react";
+import { Field } from "@typebot.io/ui/components/Field";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { TagsInput } from "@/components/TagsInput";
 
 type Props = {
   security: Settings["security"];
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export const SecurityForm = ({ security, onUpdate }: Props) => {
+  const { t } = useTranslate();
   const updateItems = (items: string[]) => {
     if (items.length === 0) onUpdate(undefined);
     onUpdate({
@@ -21,20 +23,19 @@ export const SecurityForm = ({ security, onUpdate }: Props) => {
 
   return (
     <Stack spacing={6}>
-      <FormControl>
-        <FormLabel display="flex" flexShrink={0} gap="1" mr="0" mb="4">
-          Allowed origins
+      <Field.Root>
+        <Field.Label>
+          {t("settings.sideMenu.security.allowedOrigins")}
           <MoreInfoTooltip>
-            Restrict the execution of your typebot to specific website origins.
-            By default your bot can be executed on any website.
+            {t("settings.sideMenu.security.allowedOrigins.tooltip")}
           </MoreInfoTooltip>
-        </FormLabel>
+        </Field.Label>
         <TagsInput
           items={security?.allowedOrigins}
-          onChange={updateItems}
+          onValueChange={updateItems}
           placeholder={env.NEXT_PUBLIC_VIEWER_URL[0]}
         />
-      </FormControl>
+      </Field.Root>
     </Stack>
   );
 };

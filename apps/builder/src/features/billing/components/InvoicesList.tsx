@@ -1,10 +1,6 @@
-import { DownloadIcon, FileIcon } from "@/components/icons";
-import { useToast } from "@/hooks/useToast";
-import { trpc } from "@/lib/trpc";
 import {
   Checkbox,
   Heading,
-  IconButton,
   Skeleton,
   Stack,
   Table,
@@ -17,8 +13,10 @@ import {
   Tr,
 } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
-import Link from "next/link";
-import React from "react";
+import { Download01Icon } from "@typebot.io/ui/icons/Download01Icon";
+import { FileEmpty02Icon } from "@typebot.io/ui/icons/FileEmpty02Icon";
+import { ButtonLink } from "@/components/ButtonLink";
+import { useInvoicesQuery } from "../hooks/useInvoicesQuery";
 
 type Props = {
   workspaceId: string;
@@ -26,22 +24,12 @@ type Props = {
 
 export const InvoicesList = ({ workspaceId }: Props) => {
   const { t } = useTranslate();
-  const { showToast } = useToast();
-  const { data, status } = trpc.billing.listInvoices.useQuery(
-    {
-      workspaceId,
-    },
-    {
-      onError: (error) => {
-        showToast({ description: error.message });
-      },
-    },
-  );
+  const { data, status } = useInvoicesQuery(workspaceId);
 
   return (
     <Stack spacing={6}>
       <Heading fontSize="3xl">{t("billing.invoices.heading")}</Heading>
-      {data?.invoices.length === 0 && status !== "loading" ? (
+      {data?.invoices.length === 0 && status !== "pending" ? (
         <Text>{t("billing.invoices.empty")}</Text>
       ) : (
         <TableContainer>
@@ -59,7 +47,7 @@ export const InvoicesList = ({ workspaceId }: Props) => {
               {data?.invoices.map((invoice) => (
                 <Tr key={invoice.id}>
                   <Td>
-                    <FileIcon />
+                    <FileEmpty02Icon />
                   </Td>
                   <Td>{invoice.id}</Td>
                   <Td>
@@ -70,20 +58,20 @@ export const InvoicesList = ({ workspaceId }: Props) => {
                   <Td>{getFormattedPrice(invoice.amount, invoice.currency)}</Td>
                   <Td>
                     {invoice.url && (
-                      <IconButton
-                        as={Link}
-                        size="xs"
-                        icon={<DownloadIcon />}
+                      <ButtonLink
+                        size="icon"
                         variant="outline"
                         href={invoice.url}
                         target="_blank"
                         aria-label={"Download invoice"}
-                      />
+                      >
+                        <Download01Icon />
+                      </ButtonLink>
                     )}
                   </Td>
                 </Tr>
               ))}
-              {status === "loading" &&
+              {status === "pending" &&
                 Array.from({ length: 3 }).map((_, idx) => (
                   <Tr key={idx}>
                     <Td>

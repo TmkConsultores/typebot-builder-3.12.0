@@ -1,18 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import {
-  Accordion,
-  AccordionButton,
-  AccordionIcon,
-  AccordionItem,
-  AccordionPanel,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
+import { evaluateIsHidden } from "@typebot.io/forge/helpers/evaluateIsHidden";
 import type { ForgedBlockDefinition } from "@typebot.io/forge-repository/definitions";
 import type { ForgedBlock } from "@typebot.io/forge-repository/schemas";
-import { evaluateIsHidden } from "@typebot.io/forge/helpers/evaluateIsHidden";
+import { Accordion } from "@typebot.io/ui/components/Accordion";
 import type { ZodLayoutMetadata } from "@typebot.io/zod";
-import React from "react";
 import type { ReactNode } from "react";
 import type { ZodTypeAny, z } from "zod";
 import { getZodInnerSchema } from "../../helpers/getZodInnerSchema";
@@ -34,13 +24,13 @@ export const ZodObjectLayout = ({
   blockDef?: ForgedBlockDefinition;
   blockOptions?: ForgedBlock["options"];
   onDataChange: (value: any) => void;
-}): ReactNode[] => {
+}): JSX.Element | null => {
   const innerSchema = getZodInnerSchema(schema);
   const shape =
     "shape" in innerSchema ? innerSchema.shape : innerSchema._def.shape();
   const layout = innerSchema._def.layout;
-  if (evaluateIsHidden(layout?.isHidden, blockOptions)) return [];
-  return Object.keys(shape).reduce<{
+  if (evaluateIsHidden(layout?.isHidden, blockOptions)) return null;
+  const nodes = Object.keys(shape).reduce<{
     nodes: ReactNode[];
     accordionsCreated: string[];
   }>(
@@ -52,12 +42,7 @@ export const ZodObjectLayout = ({
         | undefined;
 
       if (evaluateIsHidden(layout?.isHidden, blockOptions)) return nodes;
-      if (
-        layout &&
-        layout.accordion &&
-        !isInAccordion &&
-        keySchema._def.typeName !== "ZodArray"
-      ) {
+      if (layout && layout.accordion && !isInAccordion) {
         if (nodes.accordionsCreated.includes(layout.accordion)) return nodes;
         const accordionKeys = getObjectKeysWithSameAccordionAttr(
           layout.accordion,
@@ -66,15 +51,10 @@ export const ZodObjectLayout = ({
         return {
           nodes: [
             ...nodes.nodes,
-            <Accordion allowToggle key={layout.accordion}>
-              <AccordionItem>
-                <AccordionButton>
-                  <Text w="full" textAlign="left">
-                    {layout.accordion}
-                  </Text>
-                  <AccordionIcon />
-                </AccordionButton>
-                <AccordionPanel as={Stack} spacing={4}>
+            <Accordion.Root key={layout.accordion}>
+              <Accordion.Item>
+                <Accordion.Trigger>{layout.accordion}</Accordion.Trigger>
+                <Accordion.Panel>
                   {accordionKeys.map((accordionKey, idx) => (
                     <ZodFieldLayout
                       key={accordionKey + idx}
@@ -88,9 +68,9 @@ export const ZodObjectLayout = ({
                       isInAccordion
                     />
                   ))}
-                </AccordionPanel>
-              </AccordionItem>
-            </Accordion>,
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion.Root>,
           ],
           accordionsCreated: [
             ...nodes.accordionsCreated,
@@ -117,11 +97,14 @@ export const ZodObjectLayout = ({
     },
     { nodes: [], accordionsCreated: [] },
   ).nodes;
+
+  return <>{nodes}</>;
 };
 
 const getObjectKeysWithSameAccordionAttr = (accordion: string, shape: any) =>
   Object.keys(shape).reduce<string[]>((keys, currentKey) => {
-    const l = shape[currentKey]._def.layout as
+    const innerSchema = getZodInnerSchema(shape[currentKey]);
+    const l = innerSchema._def.layout as
       | ZodLayoutMetadata<ZodTypeAny>
       | undefined;
     return !l?.accordion || l.accordion !== accordion

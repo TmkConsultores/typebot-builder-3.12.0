@@ -34,6 +34,7 @@ __ENV.js
 
 typebotsToFix.json
 **/scripts/logs
+**/scripts/inputs
 
 snapshots
 
@@ -49,3 +50,16 @@ snapshots
 .env.docker
 
 .partykit
+
+.vinxi
+.output
+.vercel
+
+.content-collections
+
+*.local.md
+
+.tanstack
+.nitro
+
+**/test/.auth

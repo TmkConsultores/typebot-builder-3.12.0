@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import test, { expect } from "@playwright/test";
-import type { SmtpCredentials } from "@typebot.io/blocks-integrations/sendEmail/schema";
+import type { SmtpCredentials } from "@typebot.io/credentials/schemas";
 import { env } from "@typebot.io/env";
 import { importTypebotInDatabase } from "@typebot.io/playwright/databaseActions";
 import { createSmtpCredentials } from "./utils/databaseActions";
@@ -8,13 +8,13 @@ import { getTestAsset } from "./utils/playwright";
 
 export const mockSmtpCredentials: SmtpCredentials["data"] = {
   from: {
-    email: "pedro.morissette@ethereal.email",
-    name: "Pedro Morissette",
+    email: "hilda63@ethereal.email",
+    name: "Hilda Leannon",
   },
   host: "smtp.ethereal.email",
   port: 587,
-  username: "pedro.morissette@ethereal.email",
-  password: "ctDZ8SyeFyTT5MReJM",
+  username: "hilda63@ethereal.email",
+  password: "YssTmWSVpubnnSacuy",
 };
 
 test.beforeAll(async () => {

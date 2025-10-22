@@ -1,4 +1,3 @@
-import { ForgedBlockLabel } from "@/features/forge/ForgedBlockLabel";
 import { Text, type TextProps } from "@chakra-ui/react";
 import { type TFnType, useTranslate } from "@tolgee/react";
 import { BubbleBlockType } from "@typebot.io/blocks-bubbles/constants";
@@ -13,7 +12,7 @@ import type { Block } from "@typebot.io/blocks-core/schemas/schema";
 import { InputBlockType } from "@typebot.io/blocks-inputs/constants";
 import { IntegrationBlockType } from "@typebot.io/blocks-integrations/constants";
 import { LogicBlockType } from "@typebot.io/blocks-logic/constants";
-import React from "react";
+import { ForgedBlockLabel } from "@/features/forge/ForgedBlockLabel";
 
 type Props = { type: Block["type"] } & TextProps;
 
@@ -64,6 +63,8 @@ export const getInputBlockLabel = (
   [InputBlockType.PAYMENT]: t("editor.sidebarBlock.payment.label"),
   [InputBlockType.RATING]: t("editor.sidebarBlock.rating.label"),
   [InputBlockType.FILE]: t("editor.sidebarBlock.file.label"),
+  [InputBlockType.TIME]: "Time",
+  [InputBlockType.CARDS]: "Cards",
 });
 
 export const getLogicBlockLabel = (
@@ -78,6 +79,7 @@ export const getLogicBlockLabel = (
   [LogicBlockType.JUMP]: t("editor.sidebarBlock.jump.label"),
   [LogicBlockType.AB_TEST]: t("editor.sidebarBlock.abTest.label"),
   [LogicBlockType.WEBHOOK]: "Webhook",
+  [LogicBlockType.RETURN]: "Return",
 });
 
 export const getIntegrationBlockLabel = (

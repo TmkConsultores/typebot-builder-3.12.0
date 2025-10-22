@@ -1,16 +1,15 @@
 import {
-  Button,
   HStack,
-  Image,
   SimpleGrid,
   Stack,
   Text,
   useColorModeValue,
 } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
+import { Button } from "@typebot.io/ui/components/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ColorPicker } from "../ColorPicker";
-import { TextInput } from "../inputs";
+import { DebouncedTextInput } from "../inputs/DebouncedTextInput";
 import { iconNames } from "./iconNames";
 
 const batchSize = 200;
@@ -108,19 +107,22 @@ export const IconPicker = ({ onIconSelected }: Props) => {
   return (
     <Stack>
       <HStack>
-        <TextInput
+        <DebouncedTextInput
           placeholder={t("emojiList.searchInput.placeholder")}
-          onChange={searchIcon}
-          withVariableButton={false}
+          onValueChange={searchIcon}
           debounceTimeout={300}
         />
-        <ColorPicker value={selectedColor} onColorChange={updateColor} />
+        <ColorPicker
+          value={selectedColor}
+          onColorChange={updateColor}
+          side="right"
+        />
       </HStack>
 
       <Stack overflowY="auto" maxH="350px" ref={scrollContainer} spacing={4}>
         {recentIconNames.length > 0 && (
           <Stack>
-            <Text fontSize="xs" color="gray.400" fontWeight="semibold" pl="2">
+            <Text fontSize="xs" color="gray.400" fontWeight="medium" pl="2">
               RECENT
             </Text>
             <SimpleGrid
@@ -131,12 +133,9 @@ export const IconPicker = ({ onIconSelected }: Props) => {
             >
               {recentIconNames.map((iconName) => (
                 <Button
-                  size="sm"
-                  variant={"ghost"}
-                  fontSize="xl"
-                  w="38px"
-                  h="38px"
-                  p="2"
+                  size="icon"
+                  variant="ghost"
+                  className="text-xl w-8 h-8 p-1.5"
                   key={iconName}
                   onClick={() => selectIcon(iconName)}
                 >
@@ -148,7 +147,7 @@ export const IconPicker = ({ onIconSelected }: Props) => {
         )}
         <Stack>
           {recentIconNames.length > 0 && (
-            <Text fontSize="xs" color="gray.400" fontWeight="semibold" pl="2">
+            <Text fontSize="xs" color="gray.400" fontWeight="medium" pl="2">
               ICONS
             </Text>
           )}
@@ -160,12 +159,9 @@ export const IconPicker = ({ onIconSelected }: Props) => {
           >
             {displayedIconNames.map((iconName) => (
               <Button
-                size="sm"
-                variant={"ghost"}
-                fontSize="xl"
-                w="38px"
-                h="38px"
-                p="2"
+                size="icon"
+                variant="ghost"
+                className="w-8 h-8 p-1.5"
                 key={iconName}
                 onClick={() => selectIcon(iconName)}
               >
@@ -201,5 +197,5 @@ const Icon = ({ name, color }: { name: string; color: string }) => {
 
   if (!svg) return null;
 
-  return <Image src={dataUri} alt={name} w="full" h="full" />;
+  return <img src={dataUri} alt={name} className="size-full" />;
 };

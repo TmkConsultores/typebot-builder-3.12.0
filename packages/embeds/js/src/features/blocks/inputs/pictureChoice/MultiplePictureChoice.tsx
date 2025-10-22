@@ -1,16 +1,16 @@
-import { SendButton } from "@/components/SendButton";
-import { SearchInput } from "@/components/inputs/SearchInput";
-import type { InputSubmitContent } from "@/types";
-import { isMobile } from "@/utils/isMobileSignal";
 import { defaultPictureChoiceOptions } from "@typebot.io/blocks-inputs/pictureChoice/constants";
 import type { PictureChoiceBlock } from "@typebot.io/blocks-inputs/pictureChoice/schema";
+import { guessDeviceIsMobile } from "@typebot.io/lib/guessDeviceIsMobile";
 import {
   isDefined,
   isEmpty,
   isNotEmpty,
   isSvgSrc,
 } from "@typebot.io/lib/utils";
-import { For, Show, createEffect, createSignal, onMount } from "solid-js";
+import { createEffect, createSignal, For, onMount, Show } from "solid-js";
+import { SearchInput } from "@/components/inputs/SearchInput";
+import { SendButton } from "@/components/SendButton";
+import type { InputSubmitContent } from "@/types";
 import { Checkbox } from "../buttons/components/Checkbox";
 
 type Props = {
@@ -27,7 +27,8 @@ export const MultiplePictureChoice = (props: Props) => {
   const [totalLoadedImages, setTotalLoadedImages] = createSignal(0);
 
   onMount(() => {
-    if (!isMobile() && inputRef) inputRef.focus({ preventScroll: true });
+    if (!guessDeviceIsMobile() && inputRef)
+      inputRef.focus({ preventScroll: true });
   });
 
   const handleClick = (itemId: string) => {
@@ -45,18 +46,29 @@ export const MultiplePictureChoice = (props: Props) => {
     }
   };
 
-  const handleSubmit = () =>
+  const handleSubmit = () => {
+    const selectedItems = selectedItemIds().map((selectedItemId) =>
+      props.defaultItems.find((item) => item.id === selectedItemId),
+    );
+    const hasInternalValue = selectedItems.some((item) => item?.value);
+
     props.onSubmit({
       type: "text",
-      value: selectedItemIds()
-        .map((selectedItemId) => {
-          const item = props.defaultItems.find(
-            (item) => item.id === selectedItemId,
-          );
+      value: selectedItems
+        .map((item) => {
+          if (item?.value) return item.value;
           return isNotEmpty(item?.title) ? item.title : item?.pictureSrc;
         })
         .join(", "),
+      label: hasInternalValue
+        ? selectedItems
+            .map((item) => {
+              return isNotEmpty(item?.title) ? item.title : item?.pictureSrc;
+            })
+            .join(", ")
+        : undefined,
     });
+  };
 
   const filterItems = (inputValue: string) => {
     setFilteredItems(

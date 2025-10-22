@@ -1,5 +1,4 @@
-import { useToast } from "@/hooks/useToast";
-import { trpc } from "@/lib/trpc";
+import { useQuery } from "@tanstack/react-query";
 import { LogicBlockType } from "@typebot.io/blocks-logic/constants";
 import { isDefined } from "@typebot.io/lib/utils";
 import { convertResultsToTableData } from "@typebot.io/results/convertResultsToTableData";
@@ -13,6 +12,7 @@ import type {
 import type { Typebot } from "@typebot.io/typebot/schemas/typebot";
 import type { ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
+import { trpc } from "@/lib/queryClient";
 import type { timeFilterValues } from "../analytics/constants";
 import { useTypebot } from "../editor/providers/TypebotProvider";
 import { parseCellContent } from "./helpers/parseCellContent";
@@ -28,8 +28,7 @@ const resultsContext = createContext<{
   onDeleteResults: (totalResultsDeleted: number) => void;
   fetchNextPage: () => void;
   refetchResults: () => void;
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  //@ts-ignore
+  //@ts-expect-error
 }>({});
 
 export const ResultsProvider = ({
@@ -46,13 +45,9 @@ export const ResultsProvider = ({
   onDeleteResults: (totalResultsDeleted: number) => void;
 }) => {
   const { publishedTypebot } = useTypebot();
-  const { showToast } = useToast();
   const { data, fetchNextPage, hasNextPage, refetch } = useResultsQuery({
     timeFilter,
     typebotId,
-    onError: (error) => {
-      showToast({ description: error });
-    },
   });
 
   const linkedTypebotIds =
@@ -68,13 +63,15 @@ export const ResultsProvider = ({
           : typebotIds;
       }, []) ?? [];
 
-  const { data: linkedTypebotsData } = trpc.getLinkedTypebots.useQuery(
-    {
-      typebotId,
-    },
-    {
-      enabled: linkedTypebotIds.length > 0,
-    },
+  const { data: linkedTypebotsData } = useQuery(
+    trpc.getLinkedTypebots.queryOptions(
+      {
+        typebotId,
+      },
+      {
+        enabled: linkedTypebotIds.length > 0,
+      },
+    ),
   );
 
   const flatResults = useMemo(

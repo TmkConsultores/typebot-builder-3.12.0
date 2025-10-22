@@ -1,10 +1,13 @@
-import { SwitchWithLabel } from "@/components/inputs/SwitchWithLabel";
-import { useTypebot } from "@/features/editor/providers/TypebotProvider";
-import { trpc } from "@/lib/trpc";
 import { Stack } from "@chakra-ui/react";
+import { useQuery } from "@tanstack/react-query";
 import { defaultTypebotLinkOptions } from "@typebot.io/blocks-logic/typebotLink/constants";
 import type { TypebotLinkBlock } from "@typebot.io/blocks-logic/typebotLink/schema";
 import { isNotEmpty } from "@typebot.io/lib/utils";
+import { Field } from "@typebot.io/ui/components/Field";
+import { MoreInfoTooltip } from "@typebot.io/ui/components/MoreInfoTooltip";
+import { Switch } from "@typebot.io/ui/components/Switch";
+import { useTypebot } from "@/features/editor/providers/TypebotProvider";
+import { trpc } from "@/lib/queryClient";
 import { GroupsDropdown } from "./GroupsDropdown";
 import { TypebotsDropdown } from "./TypebotsDropdown";
 
@@ -20,14 +23,16 @@ export const TypebotLinkForm = ({ options, onOptionsChange }: Props) => {
     typebotId: string | "current" | undefined,
   ) => onOptionsChange({ ...options, typebotId, groupId: undefined });
 
-  const { data: linkedTypebotData } = trpc.typebot.getTypebot.useQuery(
-    {
-      typebotId: options?.typebotId as string,
-    },
-    {
-      enabled:
-        isNotEmpty(options?.typebotId) && options?.typebotId !== "current",
-    },
+  const { data: linkedTypebotData } = useQuery(
+    trpc.typebot.getTypebot.queryOptions(
+      {
+        typebotId: options?.typebotId as string,
+      },
+      {
+        enabled:
+          isNotEmpty(options?.typebotId) && options?.typebotId !== "current",
+      },
+    ),
   );
 
   const handleGroupIdChange = (groupId: string | undefined) =>
@@ -59,7 +64,7 @@ export const TypebotLinkForm = ({ options, onOptionsChange }: Props) => {
               : (linkedTypebotData?.typebot?.groups ?? [])
           }
           groupId={options.groupId}
-          onGroupIdSelected={handleGroupIdChange}
+          onChange={handleGroupIdChange}
           isLoading={
             linkedTypebotData?.typebot === undefined &&
             options.typebotId !== "current" &&
@@ -69,14 +74,21 @@ export const TypebotLinkForm = ({ options, onOptionsChange }: Props) => {
         />
       )}
       {!isCurrentTypebotSelected && (
-        <SwitchWithLabel
-          label="Merge answers"
-          moreInfoContent="If enabled, the answers collected in the linked typebot will be merged with the results of the current typebot."
-          initialValue={
-            options?.mergeResults ?? defaultTypebotLinkOptions.mergeResults
-          }
-          onCheckChange={updateMergeResults}
-        />
+        <Field.Root className="flex-row items-center">
+          <Switch
+            checked={
+              options?.mergeResults ?? defaultTypebotLinkOptions.mergeResults
+            }
+            onCheckedChange={updateMergeResults}
+          />
+          <Field.Label>
+            Merge answers{" "}
+            <MoreInfoTooltip>
+              If enabled, the answers collected in the linked typebot will be
+              merged with the results of the current typebot.
+            </MoreInfoTooltip>
+          </Field.Label>
+        </Field.Root>
       )}
     </Stack>
   );

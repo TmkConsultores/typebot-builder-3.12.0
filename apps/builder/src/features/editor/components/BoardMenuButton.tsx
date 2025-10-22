@@ -1,35 +1,21 @@
-import assert from "assert";
-import {
-  BookIcon,
-  BracesIcon,
-  DownloadIcon,
-  MoreVerticalIcon,
-  SettingsIcon,
-} from "@/components/icons";
-import { parseDefaultPublicId } from "@/features/publish/helpers/parseDefaultPublicId";
-import {
-  HStack,
-  IconButton,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuList,
-  type StackProps,
-  useColorModeValue,
-  useDisclosure,
-} from "@chakra-ui/react";
+import { useDisclosure } from "@chakra-ui/react";
 import { useTranslate } from "@tolgee/react";
-import React, { useState } from "react";
-import { RightPanel, useEditor } from "../providers/EditorProvider";
+import { Menu } from "@typebot.io/ui/components/Menu";
+import { Book02Icon } from "@typebot.io/ui/icons/Book02Icon";
+import { Download01Icon } from "@typebot.io/ui/icons/Download01Icon";
+import { MoreHorizontalIcon } from "@typebot.io/ui/icons/MoreHorizontalIcon";
+import { Settings01Icon } from "@typebot.io/ui/icons/Settings01Icon";
+import assert from "assert";
+import { useState } from "react";
+import { parseDefaultPublicId } from "@/features/publish/helpers/parseDefaultPublicId";
 import { useTypebot } from "../providers/TypebotProvider";
-import { EditorSettingsModal } from "./EditorSettingsModal";
+import { EditorSettingsDialog } from "./EditorSettingsDialog";
 
-export const BoardMenuButton = (props: StackProps) => {
+export const BoardMenuButton = () => {
   const { typebot, currentUserMode } = useTypebot();
   const [isDownloading, setIsDownloading] = useState(false);
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { t } = useTranslate();
-  const { setRightPanel } = useEditor();
 
   const downloadFlow = () => {
     assert(typebot);
@@ -52,39 +38,32 @@ export const BoardMenuButton = (props: StackProps) => {
     window.open("https://docs.typebot.io/editor/graph", "_blank");
 
   return (
-    <HStack rounded="md" spacing="4" {...props}>
-      <IconButton
-        icon={<BracesIcon />}
-        aria-label="Open variables drawer"
-        size="sm"
-        shadow="lg"
-        bgColor={useColorModeValue("white", undefined)}
-        onClick={() => setRightPanel(RightPanel.VARIABLES)}
-      />
-      <Menu>
-        <MenuButton
-          as={IconButton}
-          icon={<MoreVerticalIcon transform={"rotate(90deg)"} />}
-          isLoading={isDownloading}
-          size="sm"
-          shadow="lg"
-          bgColor={useColorModeValue("white", undefined)}
-        />
-        <MenuList>
-          <MenuItem icon={<BookIcon />} onClick={redirectToDocumentation}>
-            {t("editor.graph.menu.documentationItem.label")}
-          </MenuItem>
-          <MenuItem icon={<SettingsIcon />} onClick={onOpen}>
-            {t("editor.graph.menu.editorSettingsItem.label")}
-          </MenuItem>
-          {currentUserMode !== "guest" ? (
-            <MenuItem icon={<DownloadIcon />} onClick={downloadFlow}>
-              {t("editor.graph.menu.exportFlowItem.label")}
-            </MenuItem>
-          ) : null}
-        </MenuList>
-        <EditorSettingsModal isOpen={isOpen} onClose={onClose} />
-      </Menu>
-    </HStack>
+    <Menu.Root>
+      <Menu.TriggerButton
+        disabled={isDownloading}
+        size="icon"
+        className="size-8"
+        variant="secondary"
+      >
+        <MoreHorizontalIcon />
+      </Menu.TriggerButton>
+      <Menu.Popup align="end">
+        <Menu.Item onClick={redirectToDocumentation}>
+          <Book02Icon />
+          {t("editor.graph.menu.documentationItem.label")}
+        </Menu.Item>
+        <Menu.Item onClick={onOpen}>
+          <Settings01Icon />
+          {t("editor.graph.menu.editorSettingsItem.label")}
+        </Menu.Item>
+        {currentUserMode !== "guest" ? (
+          <Menu.Item onClick={downloadFlow}>
+            <Download01Icon />
+            {t("editor.graph.menu.exportFlowItem.label")}
+          </Menu.Item>
+        ) : null}
+      </Menu.Popup>
+      <EditorSettingsDialog isOpen={isOpen} onClose={onClose} />
+    </Menu.Root>
   );
 };
